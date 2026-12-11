@@ -15,3 +15,5 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Road-space `(s, x)`: a gameplay usa só essas coordenadas; `place()` converte para o mundo.
 - Input via analogkb: acelerador (W/↑), freio (S/↓) e esterço (A-D/←→) de 0 a 1; fallback de teclado comum; botão de conectar teclado Hall Effect e reconexão automática.
 - HUD com teclas WASD que enchem conforme a profundidade do aperto.
+- Física do carro: aceleração, freio, arrasto, acostamento mais lento; esterço proporcional à profundidade da tecla (0–100 km/h em ~6 s, máxima ~145 km/h).
+- Render interpolado entre passos da simulação (suave em monitores de 144 Hz).

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { createRoad, place } from './road';
 import { updateHud } from './hud';
+import { read } from './input';
+import { player, updatePlayer } from './player';
 
 // ponytail: palette lives here until maps/forest.ts exists (commit 9)
 const SKY = 0xf3c9a0;
@@ -35,15 +37,18 @@ const STEP = 1 / 60;
 let acc = 0;
 let last = performance.now();
 
-let s = 0; // temporary auto-drive until player.ts
-
 function update(dt: number) {
-  s += 20 * dt;
+  updatePlayer(read(), dt);
 }
 
-function render() {
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** alpha = how far we are between the last two sim steps, so 144 Hz screens stay smooth. */
+function render(alpha: number) {
+  const s = lerp(player.ps, player.s, alpha);
+  const x = lerp(player.px, player.x, alpha);
   road.update(s);
-  place(camera, s, 0, 1.2);
+  place(camera, s, x, 1.2);
   updateHud();
   renderer.render(scene, camera);
 }
@@ -55,7 +60,7 @@ function frame(now: number) {
     update(STEP);
     acc -= STEP;
   }
-  render();
+  render(acc / STEP);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
