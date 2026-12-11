@@ -1,6 +1,6 @@
 import type { Controls } from './input';
 import { ROAD_HALF, SHOULDER, laneX } from './road';
-import { curveAt } from './track';
+import { curveAt, gripNow } from './track';
 
 export const CAR_LEN = 4.3;
 export const CAR_WID = 1.8;
@@ -125,8 +125,9 @@ export function updatePlayer(c: Controls, dt: number, auto = true) {
   p.speed = Math.max(0, v + a * dt);
 
   // Key depth sets lateral speed: half press = gentle drift, full press = lane change.
-  const target = c.steer * Math.min(v * STEER_GAIN, STEER_MAX) - curveAt(p.s) * v * v * CURVE_PULL;
-  p.lateralVel += (target - p.lateralVel) * Math.min(1, STEER_SMOOTH * dt);
+  const grip = gripNow();
+  const target = c.steer * Math.min(v * STEER_GAIN, STEER_MAX) - (curveAt(p.s) * v * v * CURVE_PULL) / grip;
+  p.lateralVel += (target - p.lateralVel) * Math.min(1, STEER_SMOOTH * grip * dt);
   p.x += p.lateralVel * dt;
 
   const edge = ROAD_HALF + SHOULDER - CAR_WID / 2;

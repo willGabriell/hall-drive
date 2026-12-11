@@ -15,6 +15,8 @@ export interface TrackParams {
   hills: number;
   /** how much the ground rises away from the road, m (a gentle valley) */
   rise: number;
+  /** surface grip, 1 = dry asphalt; lower answers the keys late and slides wider in curves */
+  grip?: number;
 }
 
 const DS = 1; // m per table sample
@@ -112,6 +114,8 @@ export function gradeAt(s: number) {
   if (!P.hills) return 0;
   return P.hills * ((0.6 / 110) * Math.cos(s / 110) + (0.4 / 260) * Math.cos(s / 260 + 1.3));
 }
+
+export const gripNow = () => P.grip ?? 1;
 
 /** Ground lift beside the road: 0 at the shoulder, rising gently to `rise` far out. */
 export function liftAt(dist: number) {

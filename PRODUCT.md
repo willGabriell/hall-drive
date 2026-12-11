@@ -21,7 +21,7 @@ Opened from a link in a desktop browser. WebHID needs Chrome or Edge over HTTPS 
 
 ## Capabilities and Constraints
 - Stack: Vite + TypeScript + three.js + analogkb. HUD and menus are plain HTML/CSS over the canvas, with no UI framework.
-- Maps are data files (`src/maps/`). The forest map ships now; hills and others come later.
+- Maps are data files (`src/maps/`): Floresta, Deserto, Tóquio, Litoral and Serra Nevada (low grip).
 - Car: color choice now. The structure must allow car models later (hatch, wagon, pickup...), but none exist yet.
 - Audio settings: master, effects and music volumes, stored in the browser. The audio itself (engine, wind, lo-fi radio) does not exist yet.
 - No game over and no score. Bumps only cost speed.
