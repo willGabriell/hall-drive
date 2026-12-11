@@ -32,6 +32,10 @@ export interface MenuOptions {
   onMap(id: string): void;
   onDensity(perKm: number): void;
   onPaint(hex: number): void;
+  /** volumes or mute changed (already saved in settings) */
+  onAudio(): void;
+  /** true once the browser allows sound */
+  audioRunning(): boolean;
 }
 
 /** Carro: paint chips. The hood in front of you is the live preview. */
@@ -65,7 +69,7 @@ function buildCarro(panel: HTMLElement, opts: MenuOptions) {
 }
 
 /** Som: volumes saved in settings; the audio engine (next phase) reads them from there. */
-function buildSom(panel: HTMLElement) {
+function buildSom(panel: HTMLElement, opts: MenuOptions) {
   const rows = [
     ['master', 'Geral'],
     ['sfx', 'Efeitos'],
@@ -85,6 +89,7 @@ function buildSom(panel: HTMLElement) {
       settings[key] = Number(input.value) / 100;
       pct.textContent = `${input.value}%`;
       save();
+      opts.onAudio();
     };
     return input;
   });
@@ -101,9 +106,17 @@ function buildSom(panel: HTMLElement) {
     settings.muted = !settings.muted;
     save();
     showMute();
+    opts.onAudio();
   };
   showMute();
-  el('p', 'hint', panel, 'O áudio do motor, do vento e do rádio chega na próxima atualização.');
+  const hint = el('p', 'hint', panel);
+  // Browsers keep audio off until a click or key; an analog board sends no keys, so say so.
+  return {
+    sync: () => {
+      const t = opts.audioRunning() ? 'Motor, vento e rádio lo-fi, tudo sintetizado no navegador.' : 'Clique em qualquer lugar para ligar o som.';
+      if (hint.textContent !== t) hint.textContent = t;
+    },
+  };
 }
 
 const css = (hex: number) => `#${hex.toString(16).padStart(6, '0')}`;
@@ -207,7 +220,7 @@ export function createMenu(opts: MenuOptions) {
 
   const destino = buildDestino(panels.destino, opts);
   buildCarro(panels.carro, opts);
-  buildSom(panels.som);
+  const som = buildSom(panels.som, opts);
 
   let current = 0;
   function select(i: number) {
@@ -287,6 +300,7 @@ export function createMenu(opts: MenuOptions) {
       setText(kb, board ? `Hall Effect · ${board}` : hidSupported ? 'Teclado comum' : 'Teclado comum · Hall Effect só no Chrome/Edge');
       connectBtn.hidden = !hidSupported || board !== null;
 
+      som.sync();
       if (pressed('KeyA')) select(current - 1);
       if (pressed('KeyD')) select(current + 1);
     },

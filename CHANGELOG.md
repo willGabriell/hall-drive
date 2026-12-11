@@ -36,6 +36,7 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Aba Destino: card por mapa com miniatura desenhada a partir das cores reais do mapa (céu, sol, chão, estrada), Colinas como "em breve", e slider de trânsito. Trocar de mapa na pausa volta ao acostamento.
 - Aba Carro: 8 pinturas cozy (Terracota, Mostarda, Sálvia, Petróleo, Céu, Ameixa, Creme, Grafite) com o capô recolorindo ao vivo; `cars.ts` já prevê modelos (só Hatch por enquanto).
 - Aba Som: volumes Geral, Efeitos e Música e botão Silenciar, salvos no navegador (o áudio em si vem na próxima fase).
+- Núcleo de áudio (`audio.ts`): WebAudio sintetizado, sem arquivos; liga no primeiro clique ou tecla; buses de efeitos e música com limitador; volumes e mudo da aba Som aplicados ao vivo. A aba avisa quando o navegador ainda não liberou o som.
 
 ### Alterado
 - HUD enxuto ao dirigir: teclas WASD de profundidade, velocímetro e botão Pausa (P). Densidade e conexão do teclado foram para a central; o cartão central de controles foi substituído por ela.

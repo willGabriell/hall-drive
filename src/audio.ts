@@ -1,0 +1,79 @@
+// All sound is synthesized with WebAudio: no audio files, nothing to license or download.
+import { settings } from './settings';
+
+export interface Buses {
+  ctx: AudioContext;
+  sfx: GainNode;
+  music: GainNode;
+}
+
+const SMOOTH = 0.05; // s, time constant for parameter glides
+
+/**
+ * Browsers only start audio after a user gesture. Any click or key unlocks it; an analog board
+ * sends no key events, so a click (Conectar, Partir, a tab) is the usual unlock there.
+ */
+export function createAudio() {
+  let buses: Buses | null = null;
+  let master: GainNode;
+  const onReady: ((b: Buses) => void)[] = [];
+
+  function init() {
+    if (buses) return;
+    const ctx = new AudioContext();
+    // Gentle limiter so engine + music + a bump never clip.
+    const limiter = new DynamicsCompressorNode(ctx, { threshold: -10, knee: 6, ratio: 8, attack: 0.003, release: 0.25 });
+    limiter.connect(ctx.destination);
+    master = new GainNode(ctx, { gain: 0 });
+    master.connect(limiter);
+    buses = { ctx, sfx: new GainNode(ctx), music: new GainNode(ctx) };
+    buses.sfx.connect(master);
+    buses.music.connect(master);
+    apply();
+    for (const f of onReady) f(buses);
+  }
+
+  function unlock() {
+    init();
+    if (buses!.ctx.state === 'suspended') void buses!.ctx.resume();
+  }
+  addEventListener('pointerdown', unlock);
+  addEventListener('keydown', unlock);
+
+  /** Push settings (volumes, mute) to the buses. Called whenever the Som tab changes. */
+  function apply() {
+    if (!buses) return;
+    const t = buses.ctx.currentTime;
+    master.gain.setTargetAtTime(settings.muted ? 0 : settings.master, t, SMOOTH);
+    buses.sfx.gain.setTargetAtTime(settings.sfx, t, SMOOTH);
+    buses.music.gain.setTargetAtTime(settings.music * 0.7, t, SMOOTH); // music sits under the car
+  }
+
+  return {
+    unlock,
+    apply,
+    /** True once the browser lets us play. */
+    get running() {
+      return buses?.ctx.state === 'running';
+    },
+    /** Run f once audio exists (now, or after the first gesture). */
+    ready(f: (b: Buses) => void) {
+      if (buses) f(buses);
+      else onReady.push(f);
+    },
+  };
+}
+
+export type Audio = ReturnType<typeof createAudio>;
+
+/** Looping white noise, the raw material for wind, tyres, gravel and pass-bys. */
+export function noise(ctx: AudioContext) {
+  const buf = new AudioBuffer({ length: ctx.sampleRate * 2, sampleRate: ctx.sampleRate });
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = new AudioBufferSourceNode(ctx, { buffer: buf, loop: true });
+  src.start();
+  return src;
+}
+
+export { SMOOTH };

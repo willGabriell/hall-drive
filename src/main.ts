@@ -6,6 +6,7 @@ import { mapById } from './maps';
 import { createHud, type GameState } from './hud';
 import { createMenu } from './menu';
 import './style.css';
+import { createAudio } from './audio';
 import { pressed, read } from './input';
 import { CAR_WID, player, updatePlayer } from './player';
 import { ROAD_HALF, SHOULDER } from './road';
@@ -55,6 +56,8 @@ function setDensity(perKm: number) {
   save();
 }
 
+const audio = createAudio();
+
 const menu = createMenu({
   onGo: drive,
   onMap(id) {
@@ -71,6 +74,8 @@ const menu = createMenu({
     settings.color = hex;
     save();
   },
+  onAudio: audio.apply,
+  audioRunning: () => audio.running,
 });
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let look = 1; // camera glances at the head unit while it's open
