@@ -1,5 +1,6 @@
 import type { Controls } from './input';
 import { ROAD_HALF, SHOULDER, laneX } from './road';
+import { curveAt } from './track';
 
 export const CAR_LEN = 4.3;
 export const CAR_WID = 1.8;
@@ -13,6 +14,9 @@ const SHOULDER_DRAG = 3; // m/s² on the gravel
 const STEER_GAIN = 0.3; // lateral m/s per m/s of speed...
 const STEER_MAX = 7; // ...capped, so steering stays calm at high speed
 const STEER_SMOOTH = 6; // 1/s, how fast lateral speed follows the keys
+// Curves push the car to the outside: drift = curvature × v² × this. At 130 km/h in the forest's
+// tightest bend that's ~2 m/s, so holding the lane takes about a third of the key: an analog job.
+const CURVE_PULL = 0.5; // s
 
 // Fake 5-speed gearbox, only for the engine sound: rpm climbs through each band, drops on upshift.
 const GEAR_TOP = [12, 21, 29, 36, TOP]; // m/s where each gear tops out
@@ -51,7 +55,7 @@ export function updatePlayer(c: Controls, dt: number) {
   p.speed = Math.max(0, v + a * dt);
 
   // Key depth sets lateral speed: half press = gentle drift, full press = lane change.
-  const target = c.steer * Math.min(v * STEER_GAIN, STEER_MAX);
+  const target = c.steer * Math.min(v * STEER_GAIN, STEER_MAX) - curveAt(p.s) * v * v * CURVE_PULL;
   p.lateralVel += (target - p.lateralVel) * Math.min(1, STEER_SMOOTH * dt);
   p.x += p.lateralVel * dt;
 
