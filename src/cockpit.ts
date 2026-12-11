@@ -2,48 +2,132 @@ import * as THREE from 'three';
 import { place } from './road';
 import { curveAt } from './track';
 import { MIRROR_RANGE } from './traffic';
+import { beam, mergeAll, prism } from './mesh';
 
-const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number) => {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.position.set(x, y, z);
-  return m;
-};
+const box = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
+  new THREE.BoxGeometry(w, h, d).rotateZ(rz).rotateX(rx).rotateY(ry).translate(x, y, z);
+const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 const EYE_X = -0.35; // driver seat on the left
 const EYE_Y = 1.2;
 const FOV = 70;
 const FOV_BOOST = 14; // extra degrees at speed: sells the velocity
 
+/**
+ * Hood: a cross-section (fender crowns, a crease, a low center bulge) run forward, dropping and
+ * narrowing toward the nose so it reads as a curved panel, not a plank.
+ */
+function hood() {
+  const half: [number, number][] = [[0.88, 0], [0.88, 0.07], [0.8, 0.12], [0.63, 0.1], [0.56, 0.06], [0.2, 0.08], [0, 0.095]];
+  const pts = [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y] as [number, number])];
+  const LEN = 1.9;
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: LEN, bevelEnabled: false, steps: 4 });
+  g.translate(0, 0.72, -1.0 - LEN);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = (-1.0 - p.getZ(i)) / LEN; // 0 at the windshield, 1 at the nose
+    p.setY(i, p.getY(i) - 0.05 * t - 0.1 * t * t);
+    p.setX(i, p.getX(i) * (1 - 0.06 * t));
+  }
+  return g;
+}
+
 /** Low poly cockpit around the camera. Car-local axes: -z is forward. */
 export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamera, bodyColor: number) {
   const flat = { flatShading: true };
   const body = new THREE.MeshLambertMaterial({ color: bodyColor, ...flat });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x4a4350, ...flat });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x4a4350, ...flat }); // dash, pillars
+  const deep = new THREE.MeshLambertMaterial({ color: 0x38333e, ...flat }); // door cards, recesses
   const liner = new THREE.MeshBasicMaterial({ color: 0xb9aa9b }); // faces down, unlit looks better
-  const trim = new THREE.MeshLambertMaterial({ color: 0x55505a, ...flat });
+  const trim = new THREE.MeshLambertMaterial({ color: 0x5e5864, ...flat });
+  const rubber = new THREE.MeshLambertMaterial({ color: 0x2a262e, ...flat });
 
   const car = new THREE.Group();
   scene.add(car);
   car.add(camera);
   camera.position.set(EYE_X, EYE_Y, 0.2);
   camera.rotation.order = 'YXZ';
+  const add = (parts: THREE.BufferGeometry[], mat: THREE.Material) => car.add(new THREE.Mesh(mergeAll(parts), mat));
 
-  const hood = box(1.75, 0.08, 1.8, body, 0, 0.74, -2.0);
-  hood.rotation.x = 0.06;
-  const pillarL = box(0.07, 0.8, 0.07, dark, -0.86, 1.22, -0.95);
-  const pillarR = box(0.07, 0.8, 0.07, dark, 0.86, 1.22, -0.95);
-  pillarL.rotation.x = pillarR.rotation.x = -0.6;
-  car.add(
-    hood,
-    box(1.75, 0.2, 0.55, dark, 0, 0.74, -0.85), // dashboard
-    box(1.75, 0.06, 1.3, liner, 0, 1.62, 0.05), // roof
-    pillarL,
-    pillarR,
+  // Windshield frame: pillars, header and roof rails meet, so the glass reads as one closed frame.
+  const pillar = (side: number) => beam(v3(side * 0.86, 0.84, -1.02), v3(side * 0.79, 1.6, -0.44), 0.11, 0.09);
+  add(
+    [
+      // Dashboard: a profile with a soft top, an overhanging lip and a face that falls back to the knees.
+      prism([[-1.04, 0.74], [-1.02, 0.79], [-0.7, 0.845], [-0.6, 0.84], [-0.55, 0.78], [-0.51, 0.6], [-0.58, 0.45], [-1.04, 0.45]], 1.84),
+      // Gauge binnacle: a visor shell over the dials, open toward the driver.
+      prism([[-0.78, 0.83], [-0.76, 0.94], [-0.66, 0.98], [-0.55, 0.97], [-0.55, 0.95], [-0.66, 0.955], [-0.74, 0.92], [-0.74, 0.83]], 0.5).translate(EYE_X, 0, 0),
+      pillar(-1),
+      pillar(1),
+      box(1.66, 0.09, 0.12, 0, 1.6, -0.44), // header above the glass
+      box(0.08, 0.08, 1.4, -0.84, 1.59, 0.25), // roof rails over the doors
+      box(0.08, 0.08, 1.4, 0.84, 1.59, 0.25),
+      box(0.05, 0.13, 0.05, EYE_X - 0.16, 0.82, -0.56, 0, 0, 1.2), // indicator stalk
+    ],
+    dark,
   );
 
-  // Steering wheel turns with key depth: half press = half turn.
-  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 4, 10), trim);
-  wheel.add(box(0.32, 0.035, 0.02, trim, 0, 0, 0)); // spoke, makes the rotation readable
+  // Doors: card, armrest and a sill under the open side window, on both sides.
+  const doors: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    doors.push(
+      box(0.07, 0.5, 1.9, side * 0.93, 0.7, -0.05),
+      box(0.14, 0.06, 0.55, side * 0.86, 0.78, 0.05), // armrest
+      box(0.14, 0.035, 0.2, side * 0.87, 0.83, -0.35), // handle recess
+    );
+  }
+  add(doors, deep);
+  add(
+    [
+      box(0.13, 0.05, 1.95, -0.92, 0.97, -0.05), // window sills
+      box(0.13, 0.05, 1.95, 0.92, 0.97, -0.05),
+      box(1.7, 0.03, 0.06, 0, 0.81, -0.97), // defroster lip at the glass
+      // Center stack: two vents and a radio with a dial each side.
+      box(0.11, 0.05, 0.03, -0.08, 0.74, -0.535, -0.2),
+      box(0.11, 0.05, 0.03, 0.08, 0.74, -0.535, -0.2),
+      box(0.3, 0.07, 0.03, 0, 0.66, -0.52, -0.2),
+      box(0.03, 0.03, 0.03, -0.12, 0.66, -0.5),
+      box(0.03, 0.03, 0.03, 0.12, 0.66, -0.5),
+      box(0.5, 0.012, 0.012, 0.5, 0.7, -0.525), // glovebox seam
+    ],
+    trim,
+  );
+  // Radio display: a warm unlit strip that reads as lit at golden hour.
+  const radioFace = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.03), new THREE.MeshBasicMaterial({ color: 0xe3a93f }));
+  radioFace.position.set(0, 0.663, -0.503);
+  radioFace.rotation.x = -0.2;
+  car.add(radioFace);
+
+  // Paint you can see from the seat: hood, the strip along the dash and the door tops.
+  add([hood(), box(1.75, 0.03, 0.05, 0, 0.8, -0.56), box(0.04, 0.06, 1.95, -0.995, 0.955, -0.05), box(0.04, 0.06, 1.95, 0.995, 0.955, -0.05)], body);
+
+  // Wipers parked at the base of the glass, and the cowl they sit in.
+  add(
+    [
+      box(1.7, 0.02, 0.1, 0, 0.8, -1.07),
+      box(0.62, 0.018, 0.022, -0.3, 0.845, -1.13, 0, 0.07),
+      box(0.56, 0.018, 0.022, 0.36, 0.845, -1.12, 0, 0.07),
+      box(0.04, 0.03, 0.04, -0.6, 0.84, -1.1),
+      box(0.04, 0.03, 0.04, 0.06, 0.84, -1.1),
+    ],
+    rubber,
+  );
+
+  // Roof liner and the folded-up sun visors.
+  add([box(1.75, 0.06, 1.35, 0, 1.64, 0.23), box(0.55, 0.025, 0.22, -0.4, 1.595, -0.3, -0.15), box(0.55, 0.025, 0.22, 0.4, 1.595, -0.3, -0.15)], liner);
+
+  // Steering wheel turns with key depth: half press = half turn. Rim, three spokes, a hub and the column.
+  const wheel = new THREE.Mesh(
+    mergeAll([
+      new THREE.TorusGeometry(0.17, 0.026, 6, 16),
+      box(0.15, 0.04, 0.02, -0.085, -0.02, 0, 0, 0, -0.15),
+      box(0.15, 0.04, 0.02, 0.085, -0.02, 0, 0, 0, 0.15),
+      box(0.045, 0.15, 0.02, 0, -0.09, 0),
+      box(0.11, 0.08, 0.05, 0, -0.01, 0),
+      new THREE.CylinderGeometry(0.035, 0.045, 0.3, 6).rotateX(Math.PI / 2).translate(0, -0.01, -0.17),
+    ]),
+    rubber,
+  );
   wheel.position.set(EYE_X, 0.86, -0.5);
   wheel.rotation.x = -0.35;
   wheel.rotation.order = 'XZY';
@@ -57,30 +141,46 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   hands.position.copy(wheel.position);
   hands.rotation.copy(wheel.rotation);
   for (const side of [-1, 1]) {
-    const hand = box(0.07, 0.09, 0.06, skin, side * 0.155, 0.07, 0.02);
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.06), skin);
+    hand.position.set(side * 0.155, 0.07, 0.02);
+    const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.05, 0.025), skin);
+    thumb.position.set(-side * 0.03, 0.02, 0.035);
+    hand.add(thumb);
     // Forearm runs from the hand back toward the driver and down out of view.
-    const arm = box(0.062, 0.062, 0.36, sleeve, side * 0.27, -0.06, 0.15);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.062, 0.36), sleeve);
+    arm.position.set(side * 0.27, -0.06, 0.15);
     arm.rotation.set(0.9, side * 0.8, 0); // out toward the lower corners, elbows wide
     hands.add(hand, arm);
   }
   car.add(hands);
 
-  // Gauge pod behind the wheel: speedometer needle, and a strip of body paint on the dash.
-  const pod = box(0.46, 0.14, 0.1, dark, EYE_X, 0.9, -0.7);
+  // Gauges sit in the binnacle, seen through the wheel: a dark face, two dials with tick marks.
   const face = new THREE.MeshBasicMaterial({ color: 0xe9e1d2 });
+  const ink = new THREE.MeshBasicMaterial({ color: 0x3a3540 });
   const needleMat = new THREE.MeshBasicMaterial({ color: 0xe07a5f });
+  const DIAL_Y = 0.9;
+  const DIAL_Z = -0.6;
+  car.add(new THREE.Mesh(box(0.44, 0.12, 0.02, EYE_X, DIAL_Y, DIAL_Z - 0.012), deep));
   const dials = [-0.11, 0.11].map((dx) => {
-    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.052, 14), face);
-    dial.position.set(EYE_X + dx, 0.9, -0.648);
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.05, 14), face);
+    dial.position.set(EYE_X + dx, DIAL_Y, DIAL_Z);
+    const ticks: THREE.BufferGeometry[] = [];
+    for (let i = 0; i <= 8; i++) {
+      const a = 2.2 - (i / 8) * 4.4;
+      ticks.push(new THREE.PlaneGeometry(0.004, 0.012).translate(0, 0.038, 0).rotateZ(a));
+    }
+    const marks = new THREE.Mesh(mergeAll(ticks), ink);
+    marks.position.z = 0.001;
+    dial.add(marks);
     const needle = new THREE.Mesh(new THREE.PlaneGeometry(0.006, 0.045).translate(0, 0.02, 0), needleMat);
-    needle.position.set(EYE_X + dx, 0.9, -0.646);
+    needle.position.set(EYE_X + dx, DIAL_Y, DIAL_Z + 0.002);
     car.add(dial, needle);
     return needle;
   });
-  car.add(pod, box(1.75, 0.03, 0.05, body, 0, 0.855, -0.6));
 
   // Rear-view mirror: a second camera looking back renders into a small texture, shown
   // flipped left-right on a mirror at the top of the windshield. Cheap: 256x64, every other frame.
+  // The door mirrors reuse the same picture, each showing its own side of it: no extra render.
   const MW = 0.32;
   const MH = 0.08;
   const rear = new THREE.PerspectiveCamera(32, MW / MH, 0.5, MIRROR_RANGE);
@@ -88,15 +188,27 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   rear.rotation.y = Math.PI;
   car.add(rear);
   const target = new THREE.WebGLRenderTarget(256, 64);
-  const glassGeo = new THREE.PlaneGeometry(MW, MH);
-  const uv = glassGeo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); // a mirror flips left and right
-  const mirror = new THREE.Mesh(glassGeo, new THREE.MeshBasicMaterial({ map: target.texture, fog: false }));
-  const frame = box(MW + 0.03, MH + 0.03, 0.02, dark, 0, 0, -0.012);
-  mirror.add(frame);
+  const view = new THREE.MeshBasicMaterial({ map: target.texture, fog: false });
+  /** u0..u1: the slice of the rear picture this glass shows, already mirrored. */
+  const glass = (geo: THREE.BufferGeometry, u0: number, u1: number) => {
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, u0 + (u1 - u0) * uv.getX(i));
+    return new THREE.Mesh(geo, view);
+  };
+  const mirror = glass(new THREE.PlaneGeometry(MW, MH), 1, 0); // a mirror flips left and right
+  mirror.add(new THREE.Mesh(box(MW + 0.03, MH + 0.03, 0.02, 0, 0, -0.012), dark));
   mirror.position.set(0.05, 1.49, -0.78);
   mirror.rotation.set(0.12, 0.18, 0); // angled toward the driver's eyes
-  car.add(mirror, box(0.02, 0.07, 0.02, dark, 0.05, 1.565, -0.78)); // stem to the roof
+  car.add(mirror, new THREE.Mesh(box(0.02, 0.07, 0.02, 0.05, 1.565, -0.78), dark)); // stem to the roof
+
+  // Door mirrors: painted housing on a short arm, glass turned toward the driver.
+  for (const side of [-1, 1]) {
+    const g = glass(new THREE.CircleGeometry(0.075, 8).scale(1.45, 1, 1), side < 0 ? 1 : 0.45, side < 0 ? 0.55 : 0);
+    g.add(new THREE.Mesh(box(0.25, 0.18, 0.07, 0, 0, -0.04), body));
+    g.position.set(side * 1.08, 1.0, -0.86);
+    g.rotation.y = side < 0 ? 0.45 : -0.7;
+    car.add(g, new THREE.Mesh(box(0.14, 0.04, 0.06, side * 0.99, 0.96, -0.86), body));
+  }
   let mirrorFrame = 0;
 
   let yaw = 0; // glance into the bend
@@ -107,6 +219,7 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
     /** Renders the mirror view. Call before the main render; skips every other frame. */
     renderMirror(renderer: THREE.WebGLRenderer, scene: THREE.Scene, on: boolean) {
       mirror.visible = on;
+      view.visible = on; // door mirror glass; their housings stay
       if (!on || mirrorFrame++ % 2) return;
       mirror.visible = false; // don't see itself
       renderer.setRenderTarget(target);

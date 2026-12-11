@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LANES, LANE_W, laneX, place } from './road';
-import { boxAt, merge, paint, vertexColored } from './mesh';
+import { boxAt, merge, paint, prism, tuck, vertexColored } from './mesh';
 import { player, CAR_LEN, CAR_WID } from './player';
 
 // ---- vehicle look -------------------------------------------------------
@@ -15,20 +15,78 @@ const GLASS = 0x4b5a6a;
 const TYRE = 0x2e2a30;
 const SHADOW = 0x3f3b45; // a touch darker than asphalt: reads as contact shadow, no shadow map
 const TRIM = 0x55505a;
+const RIM = 0xbdb6ad;
+const LAMP = 0xf3ead2;
+const PLATE = 0xe9e3d6;
 
+type P = [number, number]; // (z, y) in a side profile, -z forward
+
+/** Tyres tucked under the body with a light rim on the outside, plus a dark liner so arches aren't see-through. */
 function wheels(wid: number, zs: number[], r = 0.34) {
   const out: THREE.BufferGeometry[] = [];
-  for (const z of zs)
+  for (const z of zs) {
+    out.push(boxAt(wid - 0.5, r * 1.3, r * 2.4, 0, r + 0.12, z, TYRE));
     for (const side of [-1, 1]) {
-      const g = new THREE.CylinderGeometry(r, r, 0.26, 8).rotateZ(Math.PI / 2).translate((side * wid) / 2, r, z);
-      out.push(paint(g, TYRE));
+      const x = side * (wid / 2 - 0.1);
+      out.push(paint(new THREE.CylinderGeometry(r, r, 0.26, 10).rotateZ(Math.PI / 2).translate(x, r, z), TYRE));
+      out.push(paint(new THREE.CylinderGeometry(r * 0.58, r * 0.58, 0.04, 8).rotateZ(Math.PI / 2).translate(x + side * 0.12, r, z), RIM));
     }
+  }
   return out;
 }
 const shadow = (wid: number, len: number) => paint(new THREE.PlaneGeometry(wid + 0.5, len + 0.6).rotateX(-Math.PI / 2).translate(0, 0.03, 0), SHADOW);
 
-function tails(wid: number, len: number, y: number) {
-  return merge([-1, 1].map((side) => boxAt(0.35, 0.16, 0.06, side * wid * 0.33, y, len / 2 + 0.01, 0xffffff)));
+/**
+ * Body side: the top line front to rear (both ends down at sill height), and the bottom edge
+ * cut by a wheel arch over each axle. Extruded across the width, shoulders rolled in a little.
+ */
+function lower(top: P[], axles: number[], r: number, wid: number, color: number) {
+  const sill = top[0][1];
+  const aw = r + 0.12;
+  const ah = 2 * r + 0.04;
+  const bottom: P[] = [];
+  for (const z of [...axles].sort((a, b) => b - a))
+    bottom.push([z + aw, sill], [z + aw * 0.8, ah - 0.1], [z + aw * 0.35, ah], [z - aw * 0.35, ah], [z - aw * 0.8, ah - 0.1], [z - aw, sill]);
+  const ys = top.map((p) => p[1]);
+  return paint(tuck(prism([...top, ...bottom], wid), Math.min(...ys.slice(1, -1)) - 0.2, Math.max(...ys), 0.05), color);
+}
+
+/** Point on the line p→q at height y, nudged dz along the car. */
+const at = (p: P, q: P, y: number, dz: number): P => [p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]) + dz, y];
+
+/**
+ * Greenhouse from four profile points (windshield base, roof front, roof rear, rear window base):
+ * painted shell with tumblehome, side windows inset so pillars and roof frame them, and the
+ * windshield and rear window as a slab poking just through the sloped faces.
+ */
+function cabin(wid: number, [a, b, c, d]: P[], color: number, k = 0.16) {
+  const w = wid - 0.14;
+  const T = (g: THREE.BufferGeometry) => tuck(g, a[1], b[1], k);
+  const side: P[] = [at(a, b, a[1] + 0.07, 0.1), at(a, b, b[1] - 0.07, 0.1), at(d, c, c[1] - 0.07, -0.1), at(d, c, d[1] + 0.07, -0.1)];
+  const screens: P[] = [[a[0] - 0.03, a[1] + 0.03], at(a, b, b[1] - 0.06, -0.03), at(d, c, c[1] - 0.06, 0.03), [d[0] + 0.03, d[1] + 0.03]];
+  const mid = (b[0] + c[0]) / 2;
+  return [
+    paint(T(prism([a, b, c, d], w)), color),
+    paint(T(prism(side, w + 0.03)), GLASS),
+    paint(T(prism(screens, w - 0.3)), GLASS),
+    paint(T(new THREE.BoxGeometry(w + 0.05, b[1] - a[1] - 0.04, 0.1).translate(0, (a[1] + b[1]) / 2, mid)), color), // B pillar
+    boxAt(0.1, 0.09, 0.12, -(wid / 2 + 0.04), a[1] + 0.08, a[0] + 0.2, color), // door mirrors
+    boxAt(0.1, 0.09, 0.12, wid / 2 + 0.04, a[1] + 0.08, a[0] + 0.2, color),
+  ];
+}
+
+/** Bumpers, lamps, grille and plate at both ends of a car-sized vehicle. */
+function ends(wid: number, len: number, lampY: number) {
+  const f = -len / 2;
+  const r = len / 2;
+  return [
+    boxAt(wid + 0.04, 0.16, 0.14, 0, 0.38, f + 0.03, TRIM),
+    boxAt(wid + 0.04, 0.16, 0.14, 0, 0.4, r - 0.03, TRIM),
+    boxAt(wid * 0.38, 0.13, 0.06, 0, lampY - 0.04, f - 0.01, TYRE), // grille
+    boxAt(0.34, 0.12, 0.06, -(wid / 2 - 0.3), lampY, f - 0.01, LAMP),
+    boxAt(0.34, 0.12, 0.06, wid / 2 - 0.3, lampY, f - 0.01, LAMP),
+    boxAt(0.48, 0.12, 0.03, 0, 0.58, r + 0.01, PLATE),
+  ];
 }
 
 interface Kind {
@@ -40,60 +98,98 @@ interface Kind {
   /** lanes it may drive in (0 = leftmost) */
   lanes: number[];
   tailY: number;
+  /** tail lamp size, m; default 0.42 × 0.16 */
+  tail?: [number, number];
   /** body parts in vehicle space (-z forward), centered on the footprint */
   parts(color: number): THREE.BufferGeometry[];
 }
 
+function tails(kind: Kind) {
+  const [w, h] = kind.tail ?? [0.42, 0.16];
+  return merge([-1, 1].map((side) => boxAt(w, h, 0.06, side * (kind.wid / 2 - w / 2 - 0.06), kind.tailY, kind.len / 2 + 0.02, 0xffffff)));
+}
+
 const sedan: Kind = {
-  len: 4.3, wid: 1.8, vMin: 22, vMax: 30, lanes: [0, 1, 2], tailY: 0.75,
+  len: 4.3, wid: 1.8, vMin: 22, vMax: 30, lanes: [0, 1, 2], tailY: 0.78,
   parts: (c) => [
-    boxAt(1.8, 0.7, 4.3, 0, 0.6, 0, c),
-    boxAt(1.5, 0.5, 2.1, 0, 1.2, 0.25, GLASS),
-    boxAt(1.55, 0.08, 1.95, 0, 1.48, 0.25, c),
+    lower([[-2.12, 0.3], [-2.15, 0.56], [-2.05, 0.72], [-1.5, 0.83], [-0.75, 0.9], [1.5, 0.95], [2.08, 0.93], [2.15, 0.76], [2.12, 0.3]], [-1.38, 1.38], 0.34, 1.8, c),
+    ...cabin(1.8, [[-0.78, 0.88], [-0.05, 1.42], [0.9, 1.42], [1.55, 0.93]], c),
+    ...ends(1.8, 4.3, 0.66),
     ...wheels(1.8, [-1.38, 1.38]),
   ],
 };
 const wagon: Kind = {
-  len: 4.6, wid: 1.8, vMin: 21, vMax: 28, lanes: [0, 1, 2], tailY: 0.8,
+  len: 4.6, wid: 1.8, vMin: 21, vMax: 28, lanes: [0, 1, 2], tailY: 0.86, tail: [0.24, 0.3],
   parts: (c) => [
-    boxAt(1.8, 0.7, 4.6, 0, 0.6, 0, c),
-    boxAt(1.5, 0.52, 3.0, 0, 1.21, 0.55, GLASS), // long glasshouse to the tail
-    boxAt(1.55, 0.08, 2.85, 0, 1.5, 0.6, c),
-    boxAt(1.4, 0.06, 1.8, 0, 1.58, 0.7, TRIM), // roof rails
+    lower([[-2.27, 0.3], [-2.3, 0.56], [-2.2, 0.72], [-1.6, 0.83], [-0.85, 0.9], [2.22, 0.95], [2.3, 0.8], [2.27, 0.3]], [-1.5, 1.5], 0.34, 1.8, c),
+    ...cabin(1.8, [[-0.88, 0.88], [-0.12, 1.45], [2.08, 1.45], [2.26, 0.93]], c, 0.12),
+    boxAt(0.05, 0.06, 2.2, -0.62, 1.49, 0.95, TRIM), // roof rails
+    boxAt(0.05, 0.06, 2.2, 0.62, 1.49, 0.95, TRIM),
+    ...ends(1.8, 4.6, 0.66),
     ...wheels(1.8, [-1.5, 1.5]),
   ],
 };
 const van: Kind = {
-  len: 4.9, wid: 1.95, vMin: 20, vMax: 26, lanes: [1, 2], tailY: 0.9,
-  parts: (c) => [
-    boxAt(1.95, 1.75, 4.1, 0, 1.2, 0.4, c), // tall box
-    boxAt(1.95, 0.75, 0.8, 0, 0.7, -2.05, c), // short nose
-    boxAt(1.7, 0.6, 0.06, 0, 1.6, -1.66, GLASS, 0, -0.35), // raked windshield
-    boxAt(0.05, 0.5, 1.2, 0.98, 1.55, -0.9, GLASS),
-    boxAt(0.05, 0.5, 1.2, -0.98, 1.55, -0.9, GLASS),
-    ...wheels(1.95, [-1.6, 1.6], 0.36),
-  ],
+  len: 4.9, wid: 1.95, vMin: 20, vMax: 26, lanes: [1, 2], tailY: 1.0, tail: [0.2, 0.5],
+  parts: (c) => {
+    const T = (g: THREE.BufferGeometry) => tuck(g, 1.05, 2.05, 0.08);
+    return [
+      lower([[-2.42, 0.32], [-2.45, 0.6], [-2.38, 0.88], [-1.85, 1.02], [-1.25, 1.95], [-0.95, 2.05], [2.4, 2.05], [2.45, 1.95], [2.43, 0.32]], [-1.6, 1.6], 0.36, 1.95, c),
+      paint(T(prism([[-1.88, 1.06], [-1.33, 1.88], [-1.1, 1.88], [-1.1, 1.06]], 1.65)), GLASS), // windshield
+      paint(T(prism([[-1.68, 1.28], [-1.32, 1.84], [-0.65, 1.84], [-0.65, 1.28]], 1.98)), GLASS), // cab windows
+      paint(T(prism([[0.1, 1.4], [0.1, 1.84], [1.6, 1.84], [1.6, 1.4]], 1.98)), GLASS), // side windows
+      boxAt(0.62, 0.42, 0.04, -0.42, 1.62, 2.44, GLASS), // rear door windows
+      boxAt(0.62, 0.42, 0.04, 0.42, 1.62, 2.44, GLASS),
+      boxAt(0.03, 1.55, 0.04, 0, 1.2, 2.45, TYRE), // door split
+      boxAt(1.98, 0.02, 0.02, 0, 1.1, 0.05, TYRE), // sliding door rail
+      ...ends(1.95, 4.9, 0.72),
+      ...wheels(1.95, [-1.6, 1.6], 0.36),
+    ];
+  },
 };
 const pickup: Kind = {
-  len: 5.2, wid: 1.9, vMin: 21, vMax: 28, lanes: [0, 1, 2], tailY: 0.85,
+  len: 5.2, wid: 1.9, vMin: 21, vMax: 28, lanes: [0, 1, 2], tailY: 0.9, tail: [0.22, 0.32],
   parts: (c) => [
-    boxAt(1.9, 0.75, 5.2, 0, 0.7, 0, c),
-    boxAt(1.6, 0.6, 1.6, 0, 1.37, -0.5, GLASS), // cab
-    boxAt(1.65, 0.08, 1.5, 0, 1.7, -0.5, c),
-    boxAt(1.7, 0.08, 2.1, 0, 1.09, 1.45, SHADOW), // open bed floor
+    lower([[-2.57, 0.34], [-2.6, 0.65], [-2.5, 0.9], [-1.9, 1.0], [-1.0, 1.05], [2.55, 1.08], [2.6, 0.95], [2.57, 0.34]], [-1.7, 1.7], 0.38, 1.9, c),
+    ...cabin(1.9, [[-1.0, 1.03], [-0.5, 1.66], [0.3, 1.66], [0.42, 1.04]], c, 0.12),
+    boxAt(1.62, 0.04, 1.95, 0, 1.075, 1.5, SHADOW), // open bed
+    boxAt(1.62, 0.3, 0.04, 0, 0.93, 0.55, SHADOW), // bed front wall
+    boxAt(0.3, 0.05, 0.03, 0, 0.95, 2.61, TRIM), // tailgate handle
+    ...ends(1.9, 5.2, 0.78),
     ...wheels(1.9, [-1.7, 1.7], 0.38),
   ],
 };
 const TRAILER = 0xefe6d8;
 const truck: Kind = {
-  len: 12, wid: 2.5, vMin: 17, vMax: 22, lanes: [1, 2], tailY: 0.9, // trucks keep right
-  parts: (c) => [
-    boxAt(2.5, 2.2, 2.4, 0, 1.55, -4.7, c), // cab
-    boxAt(2.25, 0.9, 0.05, 0, 2.05, -5.91, GLASS),
-    boxAt(2.5, 2.9, 9, 0, 2.1, 1.5, TRAILER),
-    boxAt(2.25, 0.3, 11.6, 0, 0.6, 0, TYRE), // chassis
-    ...wheels(2.5, [-4.7, 2.8, 4.2]),
-  ],
+  len: 12, wid: 2.5, vMin: 17, vMax: 22, lanes: [1, 2], tailY: 0.95, tail: [0.3, 0.14], // trucks keep right
+  parts: (c) => {
+    const ribs: THREE.BufferGeometry[] = [];
+    for (let z = -2.6; z < 5.9; z += 1.06) ribs.push(boxAt(2.54, 2.8, 0.06, 0, 2.15, z, TRIM));
+    for (const x of [-0.95, -0.35, 0.35, 0.95]) ribs.push(boxAt(0.05, 2.6, 0.05, x, 2.15, 6.0, TRIM)); // lock bars
+    return [
+      paint(tuck(prism([[-5.95, 0.5], [-6.0, 1.2], [-5.97, 2.4], [-5.75, 2.78], [-3.5, 2.78], [-3.45, 0.5]], 2.5), 1.6, 2.78, 0.05), c), // cab
+      paint(prism([[-5.6, 2.76], [-4.7, 3.35], [-3.6, 3.38], [-3.55, 2.76]], 2.3), c), // roof deflector
+      boxAt(2.2, 0.85, 0.04, 0, 1.95, -5.985, GLASS),
+      boxAt(2.48, 0.6, 1.0, 0, 2.0, -5.15, GLASS), // side windows, through the cab
+      boxAt(1.6, 0.55, 0.04, 0, 0.95, -6.01, TYRE), // grille
+      boxAt(0.35, 0.16, 0.04, -0.95, 0.75, -6.01, LAMP),
+      boxAt(0.35, 0.16, 0.04, 0.95, 0.75, -6.01, LAMP),
+      boxAt(2.55, 0.3, 0.22, 0, 0.42, -5.95, TRIM), // bumper
+      boxAt(0.12, 0.12, 0.08, -1.32, 2.1, -5.4, TYRE), // mirrors
+      boxAt(0.12, 0.12, 0.08, 1.32, 2.1, -5.4, TYRE),
+      boxAt(2.5, 2.9, 9.28, 0, 2.15, 1.34, TRAILER), // trailer box
+      boxAt(2.54, 0.12, 9.3, 0, 0.72, 1.34, TRIM),
+      boxAt(2.54, 0.1, 9.3, 0, 3.58, 1.34, TRIM),
+      ...ribs,
+      boxAt(0.03, 2.7, 0.03, 0, 2.15, 6.0, TYRE), // rear door split
+      boxAt(2.3, 0.12, 0.12, 0, 0.45, 5.85, TRIM), // underride bar
+      boxAt(2.2, 0.3, 11.6, 0, 0.6, 0, TYRE), // chassis
+      paint(new THREE.CylinderGeometry(0.3, 0.3, 1.0, 8).rotateX(Math.PI / 2).translate(-1.0, 0.65, -2.6), RIM), // fuel tank
+      boxAt(0.5, 0.45, 0.03, -1.0, 0.45, 5.62, TYRE), // mud flaps
+      boxAt(0.5, 0.45, 0.03, 1.0, 0.45, 5.62, TYRE),
+      ...wheels(2.5, [-4.7, 3.6, 4.6], 0.5),
+    ];
+  },
 };
 const CARS = [sedan, sedan, wagon, van, pickup]; // sedans most common
 const TRUCK = truck;
@@ -111,7 +207,7 @@ function build(kind: Kind, color: number) {
     return m;
   });
   group.add(new THREE.Mesh(merge([shadow(kind.wid, kind.len), ...kind.parts(color)]), BODY));
-  const tl = new THREE.Mesh(tails(kind.wid, kind.len, kind.tailY), TAIL_OFF);
+  const tl = new THREE.Mesh(tails(kind), TAIL_OFF);
   group.add(tl);
   return { group, tail: tl, blinkers };
 }
@@ -188,7 +284,7 @@ const PATIENCE = 3; // s stuck before looking for a way around
 
 export function createTraffic(scene: THREE.Scene) {
   const pool: Vehicle[] = Array.from({ length: POOL }, (_, i) => {
-    const kind = i % TRUCK_EVERY === TRUCK_EVERY - 1 ? TRUCK : CARS[i % CARS.length];
+    const kind = i % TRUCK_EVERY === TRUCK_EVERY - 1 ? TRUCK : CARS[(i - Math.floor(i / TRUCK_EVERY)) % CARS.length]; // count cars only, or the truck slot always eats the pickup
     const { group, tail, blinkers } = build(kind, PALETTE[(i * 3) % PALETTE.length]); // *3: trucks don't all share a color
     group.visible = false;
     scene.add(group);
