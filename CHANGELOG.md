@@ -15,6 +15,7 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Linhas de vento nas bordas da tela a partir de ~55 km/h, mais fortes e rápidas com a velocidade (canvas 2D por cima, quase sem custo); somem no menu, na pausa e com Reduzir movimento.
 - Câmera viva: olha para dentro da curva que vem, inclina com a curva e com o volante; tremida da batida suave (senos sobre um trauma ao quadrado) em vez de ruído aleatório por frame, igual a 30 e 144 fps.
 - "Reduzir movimento" na aba Som: desliga linhas de vento, inclinação, olhar na curva e tremida. Começa ligado se o sistema pede menos movimento.
+- Tráfego variado: sedã, perua, van e picape (além do caminhão), cada um com sombra de contato no asfalto. Cada veículo agora é uma malha só com cores por vértice: de 296 para 117 draw calls com densidade 60.
 
 ## [0.1.0] - 2026-12-11
 

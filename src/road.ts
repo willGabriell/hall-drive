@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GameMap } from './maps/map';
 import { curveAt, liftAt, place, toWorld } from './track';
+import { boxAt, vertexColored } from './mesh';
 
 // Road-space: s = distance along the road (m), x = lateral offset from center (m, + = right).
 // Gameplay only ever touches (s, x). Rendering converts through place().
@@ -72,19 +73,6 @@ const POST_EVERY = 18; // m: three per side per chunk, the beat that sells speed
 const CHEVRON_EVERY = 27; // m
 const CHEVRON_MIN_CURVE = 1 / 1100; // only real bends get signs
 
-function paint(g: THREE.BufferGeometry, hex: number) {
-  const c = new THREE.Color(hex);
-  const n = g.attributes.position.count;
-  const arr = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) c.toArray(arr, i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-  return g.toNonIndexed();
-}
-const boxAt = (w: number, h: number, d: number, x: number, y: number, z: number, hex: number, rz = 0) => {
-  const g = new THREE.BoxGeometry(w, h, d);
-  if (rz) g.rotateZ(rz);
-  return paint(g.translate(x, y, z), hex);
-};
 const POST = mergeGeometries([boxAt(0.12, 1, 0.12, 0, 0.5, 0, 0xf3ede2), boxAt(0.13, 0.14, 0.13, 0, 0.82, 0, 0xe9a04f)]);
 const chevron = (dir: 1 | -1) =>
   mergeGeometries([
@@ -147,7 +135,7 @@ export function createRoad(parent: THREE.Object3D, map: GameMap) {
     shoulders: flat(map.shoulder, 1),
     lines: flat(map.lines, 2),
     ground: new THREE.MeshLambertMaterial({ color: map.ground }),
-    furniture: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+    furniture: vertexColored(),
   };
   const parts: Part[] = ['asphalt', 'shoulders', 'lines', 'ground', 'furniture'];
 

@@ -1,43 +1,33 @@
 import * as THREE from 'three';
 import { LANES, LANE_W, laneX, place } from './road';
+import { boxAt, merge, paint, vertexColored } from './mesh';
 import { player, CAR_LEN, CAR_WID } from './player';
 
 // ---- vehicle look -------------------------------------------------------
+// Each vehicle is two draw calls: a merged vertex-colored body (wheels, glass and a contact
+// shadow included) and its tail lights, which swap material when braking.
 
-const mats = new Map<number, THREE.MeshLambertMaterial>();
-const mat = (color: number) => {
-  let m = mats.get(color);
-  if (!m) mats.set(color, (m = new THREE.MeshLambertMaterial({ color, flatShading: true })));
-  return m;
-};
+const BODY = vertexColored();
 const TAIL_OFF = new THREE.MeshLambertMaterial({ color: 0x8a2a2a });
 const TAIL_ON = new THREE.MeshBasicMaterial({ color: 0xff4a3a });
 const GLASS = 0x4b5a6a;
 const TYRE = 0x2e2a30;
+const SHADOW = 0x3f3b45; // a touch darker than asphalt: reads as contact shadow, no shadow map
+const TRIM = 0x55505a;
 
-const boxAt = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  b.position.set(x, y, z);
-  return b;
-};
-
-function wheels(g: THREE.Group, wid: number, zs: number[]) {
+function wheels(wid: number, zs: number[], r = 0.34) {
+  const out: THREE.BufferGeometry[] = [];
   for (const z of zs)
     for (const side of [-1, 1]) {
-      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.26, 8), mat(TYRE));
-      w.rotation.z = Math.PI / 2;
-      w.position.set((side * wid) / 2, 0.34, z);
-      g.add(w);
+      const g = new THREE.CylinderGeometry(r, r, 0.26, 8).rotateZ(Math.PI / 2).translate((side * wid) / 2, r, z);
+      out.push(paint(g, TYRE));
     }
+  return out;
 }
+const shadow = (wid: number, len: number) => paint(new THREE.PlaneGeometry(wid + 0.5, len + 0.6).rotateX(-Math.PI / 2).translate(0, 0.03, 0), SHADOW);
 
-/** Two tail lights at the rear (+z). Returned so braking can swap their material. */
-function tailLights(g: THREE.Group, wid: number, len: number, y: number) {
-  return [-1, 1].map((side) => {
-    const t = boxAt(0.35, 0.16, 0.06, TAIL_OFF, side * wid * 0.33, y, len / 2 + 0.01);
-    g.add(t);
-    return t;
-  });
+function tails(wid: number, len: number, y: number) {
+  return merge([-1, 1].map((side) => boxAt(0.35, 0.16, 0.06, side * wid * 0.33, y, len / 2 + 0.01, 0xffffff)));
 }
 
 interface Kind {
@@ -48,52 +38,74 @@ interface Kind {
   vMax: number;
   /** lanes it may drive in (0 = leftmost) */
   lanes: number[];
-  build(color: number): { group: THREE.Group; tails: THREE.Mesh[] };
+  tailY: number;
+  /** body parts in vehicle space (-z forward), centered on the footprint */
+  parts(color: number): THREE.BufferGeometry[];
 }
 
-const CAR: Kind = {
-  len: 4.3,
-  wid: 1.8,
-  vMin: 22, // ~80 km/h
-  vMax: 30, // ~110 km/h
-  lanes: [0, 1, 2],
-  build(color) {
-    const { len, wid } = CAR;
-    const g = new THREE.Group();
-    g.add(
-      boxAt(wid, 0.7, len, mat(color), 0, 0.6, 0), // body
-      boxAt(wid * 0.84, 0.5, len * 0.5, mat(GLASS), 0, 1.2, len * 0.06), // cabin
-      boxAt(wid * 0.86, 0.08, len * 0.46, mat(color), 0, 1.48, len * 0.06), // roof
-    );
-    wheels(g, wid, [-len * 0.32, len * 0.32]);
-    return { group: g, tails: tailLights(g, wid, len, 0.75) };
-  },
+const sedan: Kind = {
+  len: 4.3, wid: 1.8, vMin: 22, vMax: 30, lanes: [0, 1, 2], tailY: 0.75,
+  parts: (c) => [
+    boxAt(1.8, 0.7, 4.3, 0, 0.6, 0, c),
+    boxAt(1.5, 0.5, 2.1, 0, 1.2, 0.25, GLASS),
+    boxAt(1.55, 0.08, 1.95, 0, 1.48, 0.25, c),
+    ...wheels(1.8, [-1.38, 1.38]),
+  ],
 };
+const wagon: Kind = {
+  len: 4.6, wid: 1.8, vMin: 21, vMax: 28, lanes: [0, 1, 2], tailY: 0.8,
+  parts: (c) => [
+    boxAt(1.8, 0.7, 4.6, 0, 0.6, 0, c),
+    boxAt(1.5, 0.52, 3.0, 0, 1.21, 0.55, GLASS), // long glasshouse to the tail
+    boxAt(1.55, 0.08, 2.85, 0, 1.5, 0.6, c),
+    boxAt(1.4, 0.06, 1.8, 0, 1.58, 0.7, TRIM), // roof rails
+    ...wheels(1.8, [-1.5, 1.5]),
+  ],
+};
+const van: Kind = {
+  len: 4.9, wid: 1.95, vMin: 20, vMax: 26, lanes: [1, 2], tailY: 0.9,
+  parts: (c) => [
+    boxAt(1.95, 1.75, 4.1, 0, 1.2, 0.4, c), // tall box
+    boxAt(1.95, 0.75, 0.8, 0, 0.7, -2.05, c), // short nose
+    boxAt(1.7, 0.6, 0.06, 0, 1.6, -1.66, GLASS, 0, -0.35), // raked windshield
+    boxAt(0.05, 0.5, 1.2, 0.98, 1.55, -0.9, GLASS),
+    boxAt(0.05, 0.5, 1.2, -0.98, 1.55, -0.9, GLASS),
+    ...wheels(1.95, [-1.6, 1.6], 0.36),
+  ],
+};
+const pickup: Kind = {
+  len: 5.2, wid: 1.9, vMin: 21, vMax: 28, lanes: [0, 1, 2], tailY: 0.85,
+  parts: (c) => [
+    boxAt(1.9, 0.75, 5.2, 0, 0.7, 0, c),
+    boxAt(1.6, 0.6, 1.6, 0, 1.37, -0.5, GLASS), // cab
+    boxAt(1.65, 0.08, 1.5, 0, 1.7, -0.5, c),
+    boxAt(1.7, 0.08, 2.1, 0, 1.09, 1.45, SHADOW), // open bed floor
+    ...wheels(1.9, [-1.7, 1.7], 0.38),
+  ],
+};
+const TRAILER = 0xefe6d8;
+const truck: Kind = {
+  len: 12, wid: 2.5, vMin: 17, vMax: 22, lanes: [1, 2], tailY: 0.9, // trucks keep right
+  parts: (c) => [
+    boxAt(2.5, 2.2, 2.4, 0, 1.55, -4.7, c), // cab
+    boxAt(2.25, 0.9, 0.05, 0, 2.05, -5.91, GLASS),
+    boxAt(2.5, 2.9, 9, 0, 2.1, 1.5, TRAILER),
+    boxAt(2.25, 0.3, 11.6, 0, 0.6, 0, TYRE), // chassis
+    ...wheels(2.5, [-4.7, 2.8, 4.2]),
+  ],
+};
+const CARS = [sedan, sedan, wagon, van, pickup]; // sedans most common
+const TRUCK = truck;
 
-const TRUCK: Kind = {
-  len: 12,
-  wid: 2.5,
-  vMin: 17, // ~60 km/h
-  vMax: 22, // ~80 km/h
-  lanes: [1, 2], // trucks keep right
-  build(color) {
-    const { len, wid } = TRUCK;
-    const g = new THREE.Group();
-    const cabZ = -len / 2 + 1.3;
-    const trailerLen = len - 3;
-    g.add(
-      boxAt(wid, 2.2, 2.4, mat(color), 0, 1.55, cabZ), // cab
-      boxAt(wid * 0.9, 0.9, 0.05, mat(GLASS), 0, 2.05, cabZ - 1.21), // windshield
-      boxAt(wid, 2.9, trailerLen, mat(TRAILER), 0, 2.1, len / 2 - trailerLen / 2), // trailer
-      boxAt(wid * 0.9, 0.3, len - 0.4, mat(TYRE), 0, 0.6, 0), // chassis
-    );
-    wheels(g, wid, [cabZ, len / 2 - 3.2, len / 2 - 1.8]);
-    return { group: g, tails: tailLights(g, wid, len, 0.9) };
-  },
-};
+function build(kind: Kind, color: number) {
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(merge([shadow(kind.wid, kind.len), ...kind.parts(color)]), BODY));
+  const tl = new THREE.Mesh(tails(kind.wid, kind.len, kind.tailY), TAIL_OFF);
+  group.add(tl);
+  return { group, tail: tl };
+}
 
 const PALETTE = [0xe07a5f, 0xf2cc8f, 0x81b29a, 0x3d405b, 0xf4f1de, 0x6d9dc5, 0xb56576];
-const TRAILER = 0xefe6d8;
 const TRUCK_EVERY = 5; // 1 in 5 vehicles is a truck
 
 // ---- simulation ---------------------------------------------------------
@@ -101,7 +113,7 @@ const TRUCK_EVERY = 5; // 1 in 5 vehicles is a truck
 interface Vehicle {
   kind: Kind;
   group: THREE.Group;
-  tails: THREE.Mesh[];
+  tail: THREE.Mesh;
   active: boolean;
   lane: number;
   s: number;
@@ -134,11 +146,11 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 export function createTraffic(scene: THREE.Scene) {
   const pool: Vehicle[] = Array.from({ length: POOL }, (_, i) => {
-    const kind = i % TRUCK_EVERY === TRUCK_EVERY - 1 ? TRUCK : CAR;
-    const { group, tails } = kind.build(PALETTE[(i * 3) % PALETTE.length]); // *3: trucks don't all share a color
+    const kind = i % TRUCK_EVERY === TRUCK_EVERY - 1 ? TRUCK : CARS[i % CARS.length];
+    const { group, tail } = build(kind, PALETTE[(i * 3) % PALETTE.length]); // *3: trucks don't all share a color
     group.visible = false;
     scene.add(group);
-    return { kind, group, tails, active: false, lane: 0, s: 0, ps: 0, speed: 0, target: 0, braking: false };
+    return { kind, group, tail, active: false, lane: 0, s: 0, ps: 0, speed: 0, target: 0, braking: false };
   });
 
   /** Which lanes the player's car overlaps, so traffic behind it slows down. */
@@ -300,7 +312,7 @@ export function createTraffic(scene: THREE.Scene) {
       for (const v of pool) {
         if (!v.active) continue;
         place(v.group, v.ps + (v.s - v.ps) * alpha, laneX(v.lane));
-        for (const t of v.tails) t.material = v.braking ? TAIL_ON : TAIL_OFF;
+        v.tail.material = v.braking ? TAIL_ON : TAIL_OFF;
       }
     },
   };
