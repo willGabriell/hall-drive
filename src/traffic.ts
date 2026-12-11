@@ -121,6 +121,8 @@ interface Vehicle {
   speed: number;
   target: number;
   braking: boolean;
+  /** pass-by pitch, so cars don't all whoosh alike */
+  voice: number;
 }
 
 const POOL = 60;
@@ -152,7 +154,7 @@ export function createTraffic(scene: THREE.Scene) {
     const { group, tail } = build(kind, PALETTE[(i * 3) % PALETTE.length]); // *3: trucks don't all share a color
     group.visible = false;
     scene.add(group);
-    return { kind, group, tail, active: false, lane: 0, s: 0, ps: 0, speed: 0, target: 0, braking: false };
+    return { kind, group, tail, active: false, lane: 0, s: 0, ps: 0, speed: 0, target: 0, braking: false, voice: 0.8 + Math.random() * 0.45 };
   });
 
   /** Which lanes the player's car overlaps, so traffic behind it slows down. */
@@ -267,12 +269,12 @@ export function createTraffic(scene: THREE.Scene) {
      */
     /** Closest vehicle to the player, for the pass-by sound. dx > 0: it's on the right. */
     nearest() {
-      let best: { dist: number; dx: number; truck: boolean; rel: number } | null = null;
+      let best: { dist: number; dx: number; truck: boolean; rel: number; voice: number } | null = null;
       for (const v of pool) {
         if (!v.active) continue;
         const dx = laneX(v.lane) - player.x;
         const dist = Math.hypot(v.s - player.s, dx);
-        if (!best || dist < best.dist) best = { dist, dx, truck: v.kind === TRUCK, rel: Math.abs(v.speed - player.speed) };
+        if (!best || dist < best.dist) best = { dist, dx, truck: v.kind === TRUCK, rel: Math.abs(v.speed - player.speed), voice: v.voice };
       }
       return best;
     },

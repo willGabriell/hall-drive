@@ -19,6 +19,8 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Cockpit com mãos no volante (seguem o giro em parte, como mãos deslizando no aro), antebraços em diagonal, relógios de velocidade e rotação com ponteiro, e uma faixa da cor do carro no painel.
 - Retrovisor funcionando: câmera traseira em textura 256×64, espelhada, renderizada a cada 2 frames (≤ 0,24 ms). O tráfego de trás agora surge e some a mais de 170 m, fora do alcance do espelho.
 - Céu em camadas pintadas: halo em dois anéis ao redor do sol, nuvens em faixas longas e três cristas de morros distantes cuja cor desbota rumo ao horizonte. Névoa da floresta mais distante (90–470 m) para o fundo aparecer entre as árvores.
+- Rádio em camadas que acompanham a viagem: parado ou devagar só teclado, baixo e chiado; a batida entra acima de ~60 km/h e a melodia em velocidade de cruzeiro (~100 km/h). As trocas acontecem só no início do compasso, com histerese para não piscar.
+- Cada veículo tem seu próprio tom de passagem; pior caso medido offline (motor no máximo, caminhão passando, batida, volume 100%) em −2,4 dBFS.
 
 ### Corrigido
 - Sliders de volume agora aplicam o ganho ao quadrado: antes, quase toda a mudança audível ficava no quinto inferior do curso.

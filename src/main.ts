@@ -66,7 +66,7 @@ function setDensity(perKm: number) {
 
 const audio = createAudio();
 const carSounds = createCarSounds(audio);
-createRadio(audio);
+const radio = createRadio(audio);
 
 const menu = createMenu({
   onGo: drive,
@@ -133,6 +133,7 @@ function render(alpha: number, frameDt: number) {
 
   // Parked in the menu, W revs the engine as the start bar fills.
   const rev = state === 'menu' ? analog.depth('KeyW') : player.throttle;
+  radio.setSpeed(state === 'driving' ? player.speed : 0);
   carSounds.update({
     rpm: state === 'menu' ? revRpm(rev) : player.rpm,
     throttle: rev,

@@ -19,7 +19,18 @@ const PROG = [
 ];
 const PENTA = [72, 74, 76, 79, 81, 84]; // C major pentatonic, safe over every chord
 
+// Vertical layers that follow the trip, switched only on bar lines so nothing cuts mid-phrase:
+// parked or slow, just keys, bass and hiss; the beat comes in past ~60 km/h; the melody at
+// cruising speed. Hysteresis keeps a layer from flickering at the threshold.
+const DRUMS_ON = 17; // m/s (~60 km/h)
+const DRUMS_OFF = 12;
+const MELODY_ON = 27; // ~100 km/h
+const MELODY_OFF = 22;
+
 export function createRadio(audio: Audio) {
+  let speed = 0;
+  let drums = false;
+  let melody = false;
   audio.ready(({ ctx, music }) => {
     const out = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 3800, Q: 0.3 }); // tape-dull top
     out.connect(music);
@@ -83,6 +94,10 @@ export function createRadio(audio: Audio) {
       if (next < ctx.currentTime) next = ctx.currentTime + 0.05; // timers stalled (tab asleep): skip, don't burst
       while (next < ctx.currentTime + ahead) {
         const s = step % 8;
+        if (s === 0) {
+          drums = drums ? speed > DRUMS_OFF : speed > DRUMS_ON;
+          melody = melody ? speed > MELODY_OFF : speed > MELODY_ON;
+        }
         const chord = PROG[Math.floor(step / 8) % PROG.length];
         const t = next + (s % 2 ? SWING : 0);
 
@@ -90,12 +105,14 @@ export function createRadio(audio: Audio) {
         if (s === 3 && Math.random() < 0.5) chord.keys.forEach((m) => keys(t, m, 0.028));
         if (s === 0 || s === 5) bass(t, chord.bass);
 
-        if (s === 0 || (s === 5 && Math.random() < 0.7)) kick(t);
-        if (s === 2 || s === 6) hit(t, 'bandpass', 1800, 0.1, 0.06); // soft snare
-        hit(t, 'highpass', 7000, s % 2 ? 0.018 : 0.03, 0.015); // hats
+        if (drums) {
+          if (s === 0 || (s === 5 && Math.random() < 0.7)) kick(t);
+          if (s === 2 || s === 6) hit(t, 'bandpass', 1800, 0.1, 0.06); // soft snare
+          hit(t, 'highpass', 7000, s % 2 ? 0.018 : 0.03, 0.015); // hats
+        }
         if (Math.random() < 0.08) hit(t + Math.random() * EIGHTH, 'highpass', 2500, 0.03, 0.004); // vinyl pop
 
-        if (s % 2 === 0 && Math.random() < 0.22) keys(t, PENTA[Math.floor(Math.random() * PENTA.length)], 0.032);
+        if (melody && s % 2 === 0 && Math.random() < 0.22) keys(t, PENTA[Math.floor(Math.random() * PENTA.length)], 0.032);
 
         next += EIGHTH;
         step++;
@@ -103,4 +120,10 @@ export function createRadio(audio: Audio) {
     }
     setInterval(schedule, 25);
   });
+  return {
+    /** m/s; the layers read it at the next bar line */
+    setSpeed(v: number) {
+      speed = v;
+    },
+  };
 }

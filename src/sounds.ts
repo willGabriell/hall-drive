@@ -5,6 +5,7 @@ export interface Nearby {
   dx: number; // m, + = right of the player
   truck: boolean;
   rel: number; // m/s, speed difference
+  voice: number; // pitch factor of this vehicle
 }
 
 export interface CarSoundInput {
@@ -91,7 +92,7 @@ export function createCarSounds(audio: Audio) {
       const loud = n ? Math.min(1, (n.rel + 6) / 22) * (n.truck ? 1.1 : 0.65) : 0;
       pass.gain.setTargetAtTime(on * near * loud, t, 0.06);
       if (n) {
-        passFilter.frequency.setTargetAtTime(n.truck ? 260 : 520, t, 0.1);
+        passFilter.frequency.setTargetAtTime((n.truck ? 260 : 520) * n.voice, t, 0.1);
         pan.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, n.dx / 6)), t, 0.06);
       }
     };
