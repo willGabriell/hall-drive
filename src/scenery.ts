@@ -16,6 +16,7 @@ const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
  */
 export function createScenery(parent: THREE.Object3D, map: GameMap) {
   const material = new THREE.MeshLambertMaterial({ flatShading: true }); // color comes per instance
+  const glow = new THREE.MeshBasicMaterial(); // neon and lit windows: unlit, still fogged
   const edge = ROAD_HALF + SHOULDER;
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -28,7 +29,7 @@ export function createScenery(parent: THREE.Object3D, map: GameMap) {
   const kinds = map.props.map((prop) => {
     const count = prop.perTile * TILES;
     const meshes = prop.parts.map((part) => {
-      const im = new THREE.InstancedMesh(part.geo, material, count);
+      const im = new THREE.InstancedMesh(part.geo, part.glow ? glow : material, count);
       im.frustumCulled = false; // instances span the whole road; the box of the base geometry lies
       parent.add(im);
       return im;
@@ -140,8 +141,16 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
     for (let k = 0; k <= N; k++) {
       const a = (k / N) * Math.PI * 2;
       const n = 0.55 + 0.25 * Math.sin(a * 3 + l.seed) + 0.15 * Math.sin(a * 7 + l.seed * 2) + 0.05 * Math.sin(a * 17 + l.seed * 3);
-      // mesas: the same noise snapped to two levels, so tops come out flat with steep sides
-      const h = l.height * (map.skyline === 'mesas' ? (n > 0.62 ? 0.85 + 0.05 * Math.sin(a * 5) : 0.18) : n);
+      // mesas: the same noise snapped to two levels, so tops come out flat with steep sides.
+      // city: a random tower height per pair of segments, on top of the same rolling base.
+      const tower = (Math.sin(Math.floor(k / 2) * 12.9898 + l.seed) * 43758.5453) % 1;
+      const h =
+        l.height *
+        (map.skyline === 'mesas'
+          ? n > 0.62 ? 0.85 + 0.05 * Math.sin(a * 5) : 0.18
+          : map.skyline === 'city'
+            ? 0.25 + 0.6 * Math.abs(tower) * n
+            : n);
       const x = Math.sin(a) * l.radius;
       const z = -Math.cos(a) * l.radius;
       pos.push(x, -30, z, x, h, z);

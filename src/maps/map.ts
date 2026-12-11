@@ -5,6 +5,8 @@ import type { TrackParams } from '../track';
 export interface PropPart {
   geo: THREE.BufferGeometry;
   colors: number[];
+  /** unlit, so it reads as light (neon, lit windows) whatever the sun does */
+  glow?: boolean;
 }
 
 /** Scenery scattered beside the road. All parts of one instance share its transform. */
@@ -37,7 +39,7 @@ export interface GameMap {
   hemi: { sky: number; ground: number; intensity: number };
   sun: { color: number; intensity: number; dir: [number, number, number] };
   /** silhouette of the distant ridges painted on the sky: rolling hills (default) or flat-topped mesas */
-  skyline?: 'hills' | 'mesas';
+  skyline?: 'hills' | 'mesas' | 'city';
   props: Prop[];
   /** shape of the road: curves and hills */
   track: TrackParams;
