@@ -39,6 +39,8 @@ export const forest: GameMap = {
   lines: 0xf5efe0,
   hemi: { sky: 0xffe6c8, ground: 0x4d5a3c, intensity: 1.25 },
   sun: { color: 0xffcf96, intensity: 1.6, dir: [-0.45, 0.22, -1] }, // low, ahead-left: driving into the sunset
+  // Lazy bends through the trees, small rolls in the road, ground rising a little into the woods.
+  track: { maxCurve: 1 / 380, straight: [150, 450], curve: [180, 420], hills: 4, rise: 5 },
   props: [
     { parts: [{ geo: trunk(2), colors: BARK }, { geo: pine, colors: PINE_GREENS }], perTile: 34, near: 4, far: 90, scale: [0.8, 1.5] },
     { parts: [{ geo: trunk(2.6), colors: BARK }, { geo: crown, colors: AUTUMN }], perTile: 12, near: 4, far: 70, scale: [0.8, 1.3] },

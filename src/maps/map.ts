@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { TrackParams } from '../track';
 
 /** One mesh of a prop (trunk, foliage...). Each instance picks one of `colors`. */
 export interface PropPart {
@@ -34,4 +35,6 @@ export interface GameMap {
   hemi: { sky: number; ground: number; intensity: number };
   sun: { color: number; intensity: number; dir: [number, number, number] };
   props: Prop[];
+  /** shape of the road: curves and hills */
+  track: TrackParams;
 }

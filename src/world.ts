@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import type { GameMap } from './maps/map';
 import { createRoad } from './road';
 import { createScenery, createSky } from './scenery';
+import { resetTrack } from './track';
 
 /** Everything that belongs to a map, under one group so switching maps is dispose + create. */
-export function createWorld(scene: THREE.Scene, map: GameMap) {
+/** s: where the player is now; the new road starts straight from there. */
+export function createWorld(scene: THREE.Scene, map: GameMap, s: number) {
+  resetTrack(map.track, s);
   const root = new THREE.Group();
   scene.add(root);
   scene.fog = new THREE.Fog(map.horizon, map.fogNear, map.fogFar); // fog = horizon color: world melts into sky

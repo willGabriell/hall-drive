@@ -7,6 +7,10 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 
 ## [Não lançado]
 
+### Adicionado
+- Estrada com curvas e relevo (`track.ts`): retas e curvas suaves geradas sem fim (entrada e saída em ~90 m, sem tranco), com viés de voltar ao rumo inicial para o pôr do sol ficar quase sempre à frente; subidas e descidas por senoides lentas. Começa com 400 m de reta onde o carro estaciona. Cada mapa define o próprio traçado (curva máxima, tamanho de retas e curvas, altura dos morros, quanto o chão sobe ao se afastar da pista).
+- Estrada, chão, árvores, tráfego e o próprio carro seguem o traçado: posição, rumo e inclinação. O chão virou faixas largas por chunk, com um leve vale ao redor da pista.
+
 ## [0.1.0] - 2026-12-11
 
 Primeira versão jogável: um mapa, tráfego, menu inicial e áudio, tudo no navegador.

@@ -55,7 +55,7 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
     update(s: number, x: number, speed: number, lateralVel: number, steer: number, shake: number, look: number) {
       camera.rotation.set(-0.17 * look, -0.26 * look, 0);
       place(car, s, x);
-      car.rotation.y = -Math.atan2(lateralVel, Math.max(speed, 1)); // look where we're drifting
+      car.rotation.y -= Math.atan2(lateralVel, Math.max(speed, 1)); // on top of the road's heading: look where we're drifting
       wheel.rotation.z = -steer * 1.6;
 
       // Road texture under the tyres: tiny bumps scaled by speed.

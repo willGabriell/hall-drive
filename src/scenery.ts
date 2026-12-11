@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameMap } from './maps/map';
 import { ROAD_HALF, SHOULDER, place } from './road';
+import { liftAt, toWorld } from './track';
 
 const TILE = 60; // m of road per scenery tile
 const TILES = 8; // 480 m, past the fog
@@ -44,7 +45,7 @@ export function createScenery(parent: THREE.Object3D, map: GameMap) {
         const t = Math.random();
         const x = side * (edge + prop.near + (prop.far - prop.near) * t * t); // denser near the road
         const s = s0 + Math.random() * TILE;
-        place(dummy, s, x);
+        place(dummy, s, x, liftAt(Math.abs(x)));
         pos.copy(dummy.position);
         q.setFromAxisAngle(up, Math.random() * Math.PI * 2);
         const size = rand(prop.scale[0], prop.scale[1]);
@@ -114,7 +115,7 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
 
   return {
     update(s: number, x: number) {
-      place(dome, s, x);
+      toWorld(s, x, 0, dome.position); // position only: the sun stays put in the world
     },
   };
 }

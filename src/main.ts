@@ -23,11 +23,11 @@ const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 1000);
 
-let world = createWorld(scene, mapById(settings.map));
+let world = createWorld(scene, mapById(settings.map), player.s);
 
 function setMap(id: string) {
   world.dispose();
-  world = createWorld(scene, mapById(id));
+  world = createWorld(scene, mapById(id), player.s);
   settings.map = world.map.id;
   save();
 }
