@@ -263,3 +263,85 @@ mais caro). Depois disso, voltamos ao roadmap: mapa Colinas, segundo carro, aba 
 - Contra o relógio, medalhas, ranking e game over: o Quickdrive é isso; nós somos o oposto.
 - Multiplayer.
 - Pós-processamento pesado (motion blur real, bloom): o overlay 2D entrega a sensação gastando quase nada.
+
+---
+
+# Polimento 3: braços novos e câmbio de verdade
+
+Hoje as marchas existem só para o som (`GEAR_TOP` em `player.ts`): a aceleração não depende da
+marcha e ninguém troca nada. Os braços são duas caixas amarelas retas presas ao volante.
+As duas coisas entram juntas porque a troca de marcha é a animação principal dos braços novos:
+a mão direita sai do volante, empurra a alavanca e volta.
+
+## Decisões (2026-12-11)
+
+- **Câmbio automático e manual**, escolhido na aba Carro. Automático é o padrão (o visitante joga
+  em segundos); o braço anima nos dois modos.
+- **Manual sequencial: E sobe, Q desce.** Lidas por profundidade com `pressed()`, então funcionam
+  no teclado comum e na placa Hall Effect (que não manda eventos de tecla).
+- **Sem embreagem.** Fora do escopo.
+- **Cozy:** o motor nunca morre. Marcha alta em baixa velocidade só puxa fraco; marcha baixa demais
+  bate no limitador e corta. Reduzir com o giro alto demais é recusado (a alavanca dá um tranco e
+  volta), em vez de estourar o motor.
+
+## Desenho
+
+**Física (`player.ts`)**
+- Cada marcha tem relação própria: força = `ENGINE × torque(rpm) × relação`. Marchas baixas
+  empurram forte e acabam cedo; altas empurram pouco e vão longe. A curva de torque é uma tabela
+  pequena (fraca em baixa, pico no meio, cai perto do corte).
+- O `rpm` passa a sair da velocidade e da marcha (`v × relação × k`), não mais de faixas fixas.
+  O som (`sounds.ts`) já lê `rpm` e não muda.
+- Troca dura ~0,25 s: o torque some durante ela (o carro "respira"), coincidindo com a mão na
+  alavanca. Automático sobe perto do corte e desce quando o giro cai abaixo de ~1800 rpm.
+- Estado novo no `player`: `gear`, `shifting` (0..1, progresso da troca) e `shiftDir` (±1). A
+  câmera e os braços só leem, como manda o contrato 3.
+
+**Braços (`cockpit.ts` → novo `arms.ts`)**
+- Cada braço vira ombro → cotovelo → mão com **IK de dois ossos** (lei dos cossenos): dado onde a
+  mão precisa estar, o cotovelo se resolve sozinho, apontando para fora e para baixo. Comprimentos
+  fixos, então o braço nunca estica nem encolhe.
+- Peças low poly com sombreamento chapado: manga com punho dobrado, antebraço afinando, mão com
+  palma, bloco de dedos fechado no aro e polegar. Mesma paleta (pele `0xe2b08f`, manga `0xe3a93f`).
+- Os ombros ficam fora da tela (atrás e abaixo da câmera); só antebraço e mão aparecem, como no
+  cockpit atual.
+- Alvos da mão: um ponto no aro do volante (gira com o volante, como hoje com o fator 0,45) e um
+  ponto na bola da alavanca.
+- Máquina de estados da mão direita: `volante → indo (0,12 s) → empurra/puxa (0,1 s) → voltando
+  (0,15 s)`, interpolada com ease. Durante a troca o volante segue esterçando com a mão esquerda.
+- Reduzir movimento (`settings.calm`): a mão vai e volta sem o tranco da alavanca.
+
+**Alavanca e console**
+- Console central baixo com coifa, alavanca e bola. A bola precisa aparecer no canto inferior
+  direito dirigindo em 16:9 e 4:3 (hoje a borda de baixo da tela fica ~35° abaixo do olho).
+- A alavanca inclina para frente e para trás no empurrão e volta ao centro (sequencial).
+
+**HUD e menu**
+- Marcha atual ao lado do velocímetro ("3", "N" parado no acostamento), maior no manual.
+- Aba Carro: seletor "Câmbio: Automático / Manual" salvo em `settings.gearbox`.
+- Dica de controle no manual: "E sobe · Q desce".
+
+## Commits
+
+| # | Commit | Pronto quando |
+|---|---|---|
+| 1 | `player.ts`: relações por marcha, curva de torque, rpm pela velocidade, troca com corte de torque, automático | o carro acelera diferente por marcha; som e rpm seguem; aceleração 0–100 parecida com a de hoje no automático |
+| 2 | `settings.gearbox` + `input.ts`: E/Q por profundidade; manual troca, recusa redução perigosa | trocar no manual pelo teclado comum e pela placa |
+| 3 | `arms.ts`: IK de dois ossos, peças novas de braço e mão, mãos no aro (sem troca ainda) | visual novo dirigindo; esterço igual ao de hoje; cotovelo nunca atravessa o painel |
+| 4 | Console, coifa e alavanca visíveis no canto inferior direito | a bola aparece em 16:9 e 4:3 |
+| 5 | Animação da troca: mão direita vai à alavanca, empurra/puxa, volta; alavanca inclina; tranco na recusa | sincronizado com o corte de torque nos dois modos |
+| 6 | HUD com a marcha + seletor na aba Carro + dica E/Q | fluxo completo sem console |
+| 7 | Som: "clunk" curto da alavanca e queda de giro audível na troca | a troca se ouve sem olhar |
+| 8 | Passe final: reduzir movimento, quedas de qualidade, medição F1 (draw calls e frame time) | sem regressão de desempenho |
+
+## Verificação
+
+- `?debug` expõe `hd.player.gear`, `shifting` e `rpm`; um teste rápido no console acelera do zero
+  ao topo no automático e confere que as marchas sobem em ordem e o rpm nunca passa do corte.
+- Screenshot dirigindo em 16:9 e 4:3: mãos no aro, bola da alavanca visível, cotovelos fora do
+  painel; e um no meio da troca.
+- Medição F1 antes e depois do commit 3: os braços novos não devem somar mais que ~6 draw calls.
+
+## Fora do escopo
+
+Embreagem, H-pattern, motor morrendo, câmbio diferente por modelo de carro (vem com o segundo carro).
