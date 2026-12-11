@@ -156,3 +156,103 @@ O jogo abre já em 1ª pessoa, parado no acostamento, com o tráfego passando. U
 2. Mapa hills (elevação em `road.at`).
 3. Segundo modelo de carro.
 4. Aba Teclado com calibração.
+
+---
+
+# Polimento 2: o que aprender com o Quickdrive
+
+Fonte: página da Steam (Rischer Kriebl, lançado em 10/12/2026), 18 screenshots e frames dos
+vídeos. É inspiração de técnica, não cópia: o Quickdrive é arcade competitivo (contra o relógio,
+batida encerra a corrida); o hall-drive continua cozy, sem placar e sem game over.
+
+## Curadoria: o que faz o Quickdrive funcionar
+
+**Estética**
+- Flat, low poly e **sem texturas**, igual ao nosso. O que faz parecer "ilustrado" são:
+  - céu em camadas pintadas: nuvens em faixas, sol com halo em anéis, montanhas distantes em 2–3 planos de cor (perspectiva atmosférica);
+  - um marco no horizonte por bioma (monte nevado, skyline, palmeiras): identidade em um frame;
+  - paleta de bioma forte e coesa (sakura rosa, deserto laranja, noite roxa, inverno azul).
+- Cockpit vivo: mãos e braços no volante, painel com relógios, faixa da cor do carro no painel, **retrovisor funcionando** (mostra o tráfego atrás).
+- **Sensação de velocidade** é o que mais se destaca:
+  - linhas brancas de vento nas bordas da tela e blur radial nas laterais;
+  - objetos próximos borram ao passar;
+  - postes refletores, placas chevron nas curvas e placas de saída dão referência de velocidade.
+- Câmera inclina com o volante (horizonte gira poucos graus) e as mãos giram junto.
+- HUD mínimo e editorial: chip no canto superior esquerdo (nome do trecho, km/total, tempo) e velocímetro grande em itálico bold no canto inferior direito.
+- Feedback de evento por tipografia grande e curta ("CRASH", "GOLD", "180 M BEHIND").
+
+**Level design**
+- Cada bioma é um trecho fixo (~6 km) com **um comportamento próprio escrito em uma linha** no menu (ex.: curvas e morros, carros entrando por acessos). 10 biomes + conjuntos extras.
+- Tráfego idêntico a cada tentativa: o jogador aprende onde abrem as brechas. Domínio por repetição.
+- Cards de bioma com barrinhas de dificuldade.
+- Ritmo vem do tráfego (pelotões, acessos, caminhões lentos) mais do que da geometria.
+
+**Som**
+- A música cresce ao longo da corrida (camadas entrando), puxando o estado de flow.
+
+## O que levar pro hall-drive (dentro do navegador e do clima cozy)
+
+Auditei o código com as skills `game-feel`, `camera-systems`, `audio-design`, `game-ui-ux`,
+`performance-optimization`, `level-design` e `threejs-materials-lighting`. Bugs e dívidas que elas
+apontaram entram junto.
+
+### Fase A: sensação de velocidade (maior diferença hoje)
+
+| # | Commit | Por quê / pronto quando |
+|---|---|---|
+| A1 | Mobiliário da estrada: postes refletores a cada 25 m, placas chevron no lado de fora das curvas, marco de km | referência de velocidade e aviso da curva antes dela chegar (level design: telegrafar) |
+| A2 | Linhas de vento nas bordas (overlay 2D barato, alpha pela velocidade) | a 120 km/h a tela "corre"; desliga em reduzir movimento |
+| A3 | Câmera: roll de 1–2° com esterço e curva, olhar levemente pra dentro da curva; tremida por trauma² com senos (hoje é `Math.random` por frame, que "chia") | skill camera/game-feel; mesmo feel a 30 e 144 fps |
+| A4 | Opção "Reduzir movimento" na aba Som→Conforto (tremida, roll, linhas) | acessibilidade, padrão já seguido no menu |
+
+### Fase B: cockpit e mundo
+
+| # | Commit | Por quê / pronto quando |
+|---|---|---|
+| B1 | Retrovisor funcionando: segunda câmera em viewport pequeno (scissor), baixa resolução, a cada 2 frames | vê o caminhão chegando atrás; custo medido < 2 ms |
+| B2 | Mãos e antebraços low poly no volante, girando com ele; relógios no painel; faixa da cor do carro | o cockpit ganha vida e a profundidade do A/D fica visível nas mãos |
+| B3 | Céu em camadas: 2–3 silhuetas de morros distantes com cor atmosférica, nuvens em faixas, halo do sol; marco de horizonte por mapa (dados do mapa) | o frame vira ilustração |
+| B4 | Tráfego variado: sedã, perua, van, pickup; sombra "blob" sob cada veículo | carros parecem pousados no chão, sem custo de shadow map |
+
+### Fase C: ritmo e tráfego (level design cozy)
+
+| # | Commit | Por quê / pronto quando |
+|---|---|---|
+| C1 | Trânsito em ondas: trechos calmos e pelotões alternando ao longo da estrada (dente de serra com descanso), multiplicando a densidade escolhida | ritmo sem precisar de placar |
+| C2 | Troca de faixa com seta piscando no tráfego (IDM + checagem de brecha) | estrada viva; ultrapassar exige ler os outros |
+| C3 | Comportamento por mapa em uma linha + 2 barrinhas (curvas, trânsito) no card de Destino | ex.: Floresta "curvas preguiçosas, trânsito leve" |
+
+### Fase D: som (audio-design)
+
+| # | Commit | Por quê / pronto quando |
+|---|---|---|
+| D1 | Sliders com ganho ao quadrado (hoje linear: metade do slider quase não muda nada) | bug apontado pela skill |
+| D2 | Rádio adaptativo por camadas: parado só teclado e chiado; bateria entra acima de ~60 km/h; melodia em velocidade de cruzeiro; trocas no compasso | a música acompanha a viagem, como no Quickdrive, sem competição |
+| D3 | Pass-by com tom por veículo e leve variação; pico ≤ −1 dBFS medido renderizando offline | menos repetição, sem clipar |
+
+### Fase E: interface e controles (game-ui-ux)
+
+| # | Commit | Por quê / pronto quando |
+|---|---|---|
+| E1 | Gamepad (Gamepad API): gatilhos analógicos pra acelerar/frear, analógico pra esterçar, menu navegável com foco visível | quem não tem Hall Effect sente o "meio aperto" num controle; o teclado continua o herói |
+| E2 | Texto mínimo 18 px em 1080p (hoje km/h e dicas têm 13 px), contraste 4,5:1 conferido | skill game-ui-ux |
+| E3 | HUD: velocímetro maior em itálico, chip discreto de km rodados e nome do mapa | leitura rápida, estilo editorial |
+
+### Fase F: desempenho e robustez (performance-optimization)
+
+| # | Commit | Por quê / pronto quando |
+|---|---|---|
+| F1 | Medir: tempo de frame médio e p95 numa cena de pior caso (densidade 60, curva), draw calls via `renderer.info`; orçamento 16,6 ms | número antes de otimizar |
+| F2 | Origem flutuante: recentralizar o mundo a cada ~2 km (hoje a posição cresce sem limite e float32 começa a tremer depois de dezenas de km) | dirigir 1 h sem tremedeira |
+| F3 | Qualidade automática: reduz pixel ratio e desliga retrovisor/linhas se o p95 passar do orçamento | roda bem em notebook fraco |
+
+## Ordem sugerida
+
+A → B → D1 (rápido) → C → E → F2/F3, medindo com F1 antes da fase B (o retrovisor é o item
+mais caro). Depois disso, voltamos ao roadmap: mapa Colinas, segundo carro, aba Teclado.
+
+## Fora do escopo (de propósito)
+
+- Contra o relógio, medalhas, ranking e game over: o Quickdrive é isso; nós somos o oposto.
+- Multiplayer.
+- Pós-processamento pesado (motion blur real, bloom): o overlay 2D entrega a sensação gastando quase nada.
