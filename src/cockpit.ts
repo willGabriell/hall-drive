@@ -3,6 +3,7 @@ import { place } from './road';
 import { curveAt } from './track';
 import { MIRROR_RANGE } from './traffic';
 import { beam, mergeAll, prism } from './mesh';
+import { createArms } from './arms';
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
   new THREE.BoxGeometry(w, h, d).rotateZ(rz).rotateX(rx).rotateY(ry).translate(x, y, z);
@@ -133,26 +134,22 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   wheel.rotation.order = 'XZY';
   car.add(wheel);
 
-  // Hands on the wheel at ten-to-two. They follow it part of the way, like real hands
-  // sliding on the rim, so a full press reads without the arms flipping over.
-  const skin = new THREE.MeshLambertMaterial({ color: 0xe2b08f, ...flat });
-  const sleeve = new THREE.MeshLambertMaterial({ color: 0xe3a93f, ...flat });
-  const hands = new THREE.Group();
-  hands.position.copy(wheel.position);
-  hands.rotation.copy(wheel.rotation);
-  for (const side of [-1, 1]) {
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.06), skin);
-    hand.position.set(side * 0.155, 0.07, 0.02);
-    const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.05, 0.025), skin);
-    thumb.position.set(-side * 0.03, 0.02, 0.035);
-    hand.add(thumb);
-    // Forearm runs from the hand back toward the driver and down out of view.
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.062, 0.36), sleeve);
-    arm.position.set(side * 0.27, -0.06, 0.15);
-    arm.rotation.set(0.9, side * 0.8, 0); // out toward the lower corners, elbows wide
-    hands.add(hand, arm);
-  }
-  car.add(hands);
+  // Center console with a tall gear lever, its knob in the lower right corner of the view.
+  add([box(0.34, 0.36, 0.75, 0.04, 0.495, -0.17)], deep);
+  add([box(0.36, 0.03, 0.77, 0.04, 0.69, -0.17), box(0.12, 0.012, 0.16, 0.04, 0.707, -0.34)], trim); // top and gate plate
+  add([new THREE.CylinderGeometry(0.028, 0.07, 0.08, 6).translate(0.04, 0.745, -0.34)], rubber); // boot
+  const lever = new THREE.Mesh(
+    mergeAll([
+      new THREE.CylinderGeometry(0.011, 0.014, 0.25, 5).translate(0, 0.125, 0).rotateX(-0.15),
+      new THREE.IcosahedronGeometry(0.036, 0).translate(0, 0.255, -0.038),
+    ]),
+    rubber,
+  );
+  lever.position.set(0.04, 0.715, -0.34);
+  lever.matrixAutoUpdate = false; // the arms move it and update its matrix
+  lever.updateMatrix();
+  car.add(lever);
+  const arms = createArms(car, new THREE.Vector3(EYE_X, 0.86, -0.5), -0.35, lever, new THREE.Vector3(0, 0.255, -0.038));
 
   // Gauges sit in the binnacle, seen through the wheel: a dark face, two dials with tick marks.
   const face = new THREE.MeshBasicMaterial({ color: 0xe9e1d2 });
@@ -245,6 +242,9 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
       calm: boolean,
       dt: number,
       rpm: number,
+      shiftT: number,
+      shiftDir: number,
+      refused: boolean,
     ) {
       const m = calm ? 0 : 1;
       const k = Math.min(1, speed / 25);
@@ -263,7 +263,7 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
       place(car, s, x);
       car.rotation.y -= Math.atan2(lateralVel, Math.max(speed, 1)); // on top of the road's heading: look where we're drifting
       wheel.rotation.z = -steer * 1.6;
-      hands.rotation.z = wheel.rotation.z * 0.45;
+      arms.update({ wheelZ: wheel.rotation.z, shiftT, shiftDir, refused, calm });
       dials[0].rotation.z = 2.2 - Math.min(1, speed / 50) * 4.4; // speed
       dials[1].rotation.z = 2.2 - Math.min(1, rpm / 7000) * 4.4; // rpm
 
