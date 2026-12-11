@@ -24,6 +24,7 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   scene.add(car);
   car.add(camera);
   camera.position.set(EYE_X, EYE_Y, 0.2);
+  camera.rotation.order = 'YXZ';
 
   const hood = box(1.75, 0.08, 1.8, body, 0, 0.74, -2.0);
   hood.rotation.x = 0.06;
@@ -47,8 +48,9 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   car.add(wheel);
 
   return {
-    /** shake: 0..1 from collisions */
-    update(s: number, x: number, speed: number, lateralVel: number, steer: number, shake: number) {
+    /** shake: 0..1 from collisions. look: 0 = road ahead, 1 = glancing down at the center console. */
+    update(s: number, x: number, speed: number, lateralVel: number, steer: number, shake: number, look: number) {
+      camera.rotation.set(-0.17 * look, -0.26 * look, 0);
       place(car, s, x);
       car.rotation.y = -Math.atan2(lateralVel, Math.max(speed, 1)); // look where we're drifting
       wheel.rotation.z = -steer * 1.6;

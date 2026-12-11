@@ -70,14 +70,6 @@ export function createHud(opts: HudOptions) {
   const pauseBtn = el('button', 'pause', panel, 'Pausar (P)');
   pauseBtn.onclick = () => opts.onPause();
 
-  // Center card: controls at start, "paused" later.
-  const card = el('div', 'card', root);
-  const title = el('h1', '', card, 'hall-drive');
-  const hint = el('p', '', card);
-  hint.innerHTML =
-    '<b>W</b> acelera · <b>S</b> freia · <b>A</b>/<b>D</b> esterça<br>' +
-    'Quanto mais fundo o aperto, mais forte. <b>P</b> pausa.';
-
   return {
     update(speedMs: number, state: GameState) {
       const paused = state === 'paused';
@@ -86,8 +78,6 @@ export function createHud(opts: HudOptions) {
       btn.hidden = !hidSupported || board !== null;
       setText(speedNum, String(Math.round(speedMs * 3.6)));
 
-      card.hidden = state === 'driving';
-      setText(title, paused ? 'Pausado' : 'hall-drive');
       setText(pauseBtn, paused ? 'Continuar (P)' : 'Pausar (P)');
     },
   };

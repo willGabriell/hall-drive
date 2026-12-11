@@ -30,3 +30,5 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Escolhas do jogador salvas no navegador (`settings.ts`): mapa, carro, cor, densidade do trânsito e volumes; valores inválidos voltam ao padrão.
 - Estados do jogo: começa parado no acostamento com o tráfego passando (menu), W parte, P alterna pausa; trocar de janela pausa.
 - `world.ts` e registro de mapas (`maps/index.ts`): o mapa pode ser trocado em tempo real (descarta e recria o mundo); mapas ganham nome e frase de clima.
+- Central multimídia no painel (menu inicial e pausa): status do teclado com botão de conectar, frase de apresentação, abas Destino/Carro/Som (mouse, setas ou A/D por profundidade) e botão Partir/Continuar. A câmera olha para o console enquanto a central está aberta.
+- Fonte Nunito (self-hosted via @fontsource) e CSS movido para `src/style.css`.

@@ -4,6 +4,8 @@ import { createTraffic } from './traffic';
 import { createWorld } from './world';
 import { mapById } from './maps';
 import { createHud, type GameState } from './hud';
+import { createMenu } from './menu';
+import './style.css';
 import { pressed, read } from './input';
 import { CAR_WID, player, updatePlayer } from './player';
 import { ROAD_HALF, SHOULDER } from './road';
@@ -48,6 +50,10 @@ const togglePause = () => {
 };
 addEventListener('blur', () => state === 'driving' && (state = 'paused')); // tabbing away never costs anything
 
+const menu = createMenu({ onGo: drive });
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let look = 1; // camera glances at the head unit while it's open
+
 traffic.setDensity(settings.density);
 const hud = createHud({
   density: settings.density,
@@ -82,27 +88,30 @@ function update(dt: number) {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** alpha = how far we are between the last two sim steps, so 144 Hz screens stay smooth. */
-function render(alpha: number) {
+function render(alpha: number, frameDt: number) {
+  const lookTarget = state === 'driving' ? 0 : 1;
+  look = reducedMotion.matches ? lookTarget : look + (lookTarget - look) * (1 - Math.exp(-4 * frameDt));
   const s = lerp(player.ps, player.s, alpha);
   const x = lerp(player.px, player.x, alpha);
   world.update(s, x);
   traffic.render(alpha);
-  cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake);
+  cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake, look);
   hud.update(player.speed, state);
+  menu.update(state);
   renderer.render(scene, camera);
 }
 
 function frame(now: number) {
-  acc += Math.min((now - last) / 1000, 0.25); // clamp: tab switch won't spiral
+  const frameDt = Math.min((now - last) / 1000, 0.25); // clamp: tab switch won't spiral
+  acc += frameDt;
   last = now;
   if (pressed('KeyP')) togglePause();
-  if (state === 'menu' && pressed('KeyW')) drive(); // ponytail: plain press until the hold-W ring lands
   if (state === 'paused') acc = 0;
   while (acc >= STEP) {
     update(STEP);
     acc -= STEP;
   }
-  render(acc / STEP);
+  render(acc / STEP, frameDt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
