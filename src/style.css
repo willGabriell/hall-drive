@@ -170,6 +170,16 @@ button { font-family: var(--font); }
 }
 .paint:hover { transform: scale(1.08); }
 .paint[aria-checked='true'] { box-shadow: inset 0 0 0 1px rgba(61, 51, 64, 0.18), 0 0 0 3px var(--screen), 0 0 0 5px var(--ink); }
+/* Som */
+.volumes { display: grid; gap: 10px; }
+.volume { display: grid; grid-template-columns: 76px 1fr 44px; align-items: center; gap: 12px; font-weight: 800; }
+.volume input { width: 100%; margin: 0; }
+.volume-pct { color: var(--ink-soft); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.volumes.muted { opacity: 0.45; }
+.mute { margin-top: 12px; padding: 7px 14px; border: 2px solid var(--ink); border-radius: 10px; background: transparent; color: var(--ink); font: 800 13px var(--font); cursor: pointer; }
+.mute:hover { background: rgba(61, 51, 64, 0.06); }
+.mute[aria-pressed='true'] { background: var(--ink); color: var(--screen); }
+
 .hint { margin: 14px 0 0; color: var(--ink-soft); font-size: 12.5px; font-weight: 600; }
 
 .foot { display: flex; align-items: center; gap: 14px; padding-top: 12px; border-top: 1px solid rgba(61, 51, 64, 0.12); }

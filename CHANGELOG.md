@@ -35,3 +35,4 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - "Segure W para partir/continuar": o botão enche na velocidade da profundidade do W (aperto total ~0,9 s, meio aperto o dobro); a central afunda no painel ao sair e sobe ao voltar. Clique também funciona.
 - Aba Destino: card por mapa com miniatura desenhada a partir das cores reais do mapa (céu, sol, chão, estrada), Colinas como "em breve", e slider de trânsito. Trocar de mapa na pausa volta ao acostamento.
 - Aba Carro: 8 pinturas cozy (Terracota, Mostarda, Sálvia, Petróleo, Céu, Ameixa, Creme, Grafite) com o capô recolorindo ao vivo; `cars.ts` já prevê modelos (só Hatch por enquanto).
+- Aba Som: volumes Geral, Efeitos e Música e botão Silenciar, salvos no navegador (o áudio em si vem na próxima fase).

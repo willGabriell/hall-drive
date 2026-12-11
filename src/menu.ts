@@ -3,7 +3,7 @@ import type { GameState } from './hud';
 import { analog, board, connect, hidSupported, pressed } from './input';
 import { CARS, PAINTS } from './cars';
 import { MAPS, UPCOMING } from './maps';
-import { settings } from './settings';
+import { save, settings } from './settings';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, text = '') => {
   const e = document.createElement(tag);
@@ -62,6 +62,48 @@ function buildCarro(panel: HTMLElement, opts: MenuOptions) {
   };
   mark();
   el('p', 'hint', panel, 'O capô à sua frente mostra a cor na hora.');
+}
+
+/** Som: volumes saved in settings; the audio engine (next phase) reads them from there. */
+function buildSom(panel: HTMLElement) {
+  const rows = [
+    ['master', 'Geral'],
+    ['sfx', 'Efeitos'],
+    ['music', 'Música'],
+  ] as const;
+  const list = el('div', 'volumes', panel);
+  const sliders = rows.map(([key, label]) => {
+    const row = el('label', 'volume', list);
+    el('span', 'volume-name', row, label);
+    const input = el('input', '', row);
+    input.type = 'range';
+    input.min = '0';
+    input.max = '100';
+    input.value = String(Math.round(settings[key] * 100));
+    const pct = el('span', 'volume-pct', row, `${input.value}%`);
+    input.oninput = () => {
+      settings[key] = Number(input.value) / 100;
+      pct.textContent = `${input.value}%`;
+      save();
+    };
+    return input;
+  });
+
+  const mute = el('button', 'mute', panel);
+  mute.type = 'button';
+  const showMute = () => {
+    mute.setAttribute('aria-pressed', String(settings.muted));
+    mute.textContent = settings.muted ? 'Silenciado' : 'Silenciar';
+    list.classList.toggle('muted', settings.muted);
+    sliders.forEach((s) => (s.disabled = settings.muted));
+  };
+  mute.onclick = () => {
+    settings.muted = !settings.muted;
+    save();
+    showMute();
+  };
+  showMute();
+  el('p', 'hint', panel, 'O áudio do motor, do vento e do rádio chega na próxima atualização.');
 }
 
 const css = (hex: number) => `#${hex.toString(16).padStart(6, '0')}`;
@@ -165,6 +207,7 @@ export function createMenu(opts: MenuOptions) {
 
   const destino = buildDestino(panels.destino, opts);
   buildCarro(panels.carro, opts);
+  buildSom(panels.som);
 
   let current = 0;
   function select(i: number) {
