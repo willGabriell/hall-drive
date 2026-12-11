@@ -9,6 +9,7 @@ import './style.css';
 import { createAudio } from './audio';
 import { createCarSounds } from './sounds';
 import { createRadio } from './music';
+import { createSpeedLines } from './speedlines';
 import { analog, pressed, read } from './input';
 import { CAR_WID, player, revRpm, updatePlayer } from './player';
 import { ROAD_HALF, SHOULDER } from './road';
@@ -91,6 +92,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let look = 1; // camera glances at the head unit while it's open
 
 traffic.setDensity(settings.density);
+const speedLines = createSpeedLines();
 const hud = createHud({ onPause: togglePause });
 
 addEventListener('resize', () => {
@@ -124,7 +126,8 @@ function render(alpha: number, frameDt: number) {
   const x = lerp(player.px, player.x, alpha);
   world.update(s, x);
   traffic.render(alpha);
-  cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake, look);
+  cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake, look, settings.calm, frameDt);
+  speedLines.update(player.speed, frameDt, state === 'driving' && !settings.calm);
   hud.update(player.speed, state);
   menu.update(state, frameDt);
 

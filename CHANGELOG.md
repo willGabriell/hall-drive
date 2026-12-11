@@ -12,6 +12,7 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Estrada, chão, árvores, tráfego e o próprio carro seguem o traçado: posição, rumo e inclinação. O chão virou faixas largas por chunk, com um leve vale ao redor da pista.
 - Curva empurra o carro para fora (curvatura × velocidade²): segurar a faixa pede um aperto parcial do A/D, proporcional à curva e à velocidade. Na curva mais fechada da floresta a 130 km/h, cerca de um quarto do curso da tecla.
 - Mobiliário da estrada: postes com refletor âmbar a cada 18 m dos dois lados (referência de velocidade) e placas chevron do lado de fora das curvas, apontando para onde a estrada vira.
+- Linhas de vento nas bordas da tela a partir de ~55 km/h, mais fortes e rápidas com a velocidade (canvas 2D por cima, quase sem custo); somem no menu, na pausa e com Reduzir movimento.
 
 ## [0.1.0] - 2026-12-11
 
