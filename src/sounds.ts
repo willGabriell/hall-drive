@@ -22,6 +22,7 @@ export interface CarSoundInput {
 export function createCarSounds(audio: Audio) {
   let set: ((i: CarSoundInput) => void) | null = null;
   let thud: ((k: number) => void) | null = null;
+  let clunk: ((k: number) => void) | null = null;
   let lastThud = -1;
 
   audio.ready(({ ctx, sfx }) => {
@@ -73,6 +74,25 @@ export function createCarSounds(audio: Audio) {
       knock.stop(t + 0.4);
     };
 
+    // Gear lever: a short bright click of the gate plus a small low knock through the floor.
+    const click = new AudioBuffer({ length: Math.floor(ctx.sampleRate * 0.05), sampleRate: ctx.sampleRate });
+    const cd = click.getChannelData(0);
+    for (let i = 0; i < cd.length; i++) cd[i] = (Math.random() * 2 - 1) * (1 - i / cd.length) ** 3;
+    clunk = (k) => {
+      const t = ctx.currentTime;
+      const env = new GainNode(ctx, { gain: 0.3 * k });
+      env.gain.setTargetAtTime(0, t + 0.01, 0.03);
+      env.connect(sfx);
+      const c = new AudioBufferSourceNode(ctx, { buffer: click, playbackRate: 0.9 + Math.random() * 0.2 });
+      c.connect(new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 1900, Q: 1.2 })).connect(env);
+      c.start(t);
+      const knock = new OscillatorNode(ctx, { type: 'sine', frequency: 150 });
+      knock.frequency.exponentialRampToValueAtTime(70, t + 0.08);
+      knock.connect(env);
+      knock.start(t);
+      knock.stop(t + 0.12);
+    };
+
     set = (i) => {
       const t = ctx.currentTime;
       const on = i.active ? 1 : 0;
@@ -101,6 +121,10 @@ export function createCarSounds(audio: Audio) {
   return {
     update(i: CarSoundInput) {
       set?.(i);
+    },
+    /** Gear lever clicks into place; k < 1 for a refused, half-hearted push. */
+    shift(k = 1) {
+      clunk?.(k);
     },
     /** impact: m/s of closing speed in a bump */
     bump(impact: number) {

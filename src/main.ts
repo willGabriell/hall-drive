@@ -11,7 +11,7 @@ import { createCarSounds } from './sounds';
 import { createRadio } from './music';
 import { createSpeedLines } from './speedlines';
 import { analog, pressed, read } from './input';
-import { CAR_WID, player, requestShift, revRpm, updatePlayer } from './player';
+import { CAR_WID, player, requestShift, revRpm, SHIFT_REACH, updatePlayer } from './player';
 import { ROAD_HALF, SHOULDER } from './road';
 import { save, settings } from './settings';
 import { createQuality } from './quality';
@@ -110,6 +110,8 @@ let acc = 0;
 let last = performance.now();
 
 let shake = 0; // 0..1, decays after a bump
+let shifts = 0; // gears engaged so far, to click once per shift
+let shiftT = -1;
 
 function update(dt: number) {
   updatePlayer(state === 'driving' ? read() : IDLE, dt, settings.gearbox === 'auto');
@@ -117,6 +119,10 @@ function update(dt: number) {
   const impact = traffic.collide();
   carSounds.bump(impact);
   shake = Math.max(shake * Math.exp(-5 * dt), Math.min(1, impact / 8));
+  if (player.shifts !== shifts) carSounds.shift();
+  else if (player.shiftRefused && shiftT < SHIFT_REACH && player.shiftT >= SHIFT_REACH) carSounds.shift(0.4); // hand meets the lever
+  shifts = player.shifts;
+  shiftT = player.shiftT;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
