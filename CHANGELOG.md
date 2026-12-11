@@ -10,11 +10,14 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 ### Adicionado
 
 #### Mapas
-- **Deserto:** pôr do sol entre mesas de pedra vermelha, cactos, postes e retas de mais de 1 km; o horizonte vira um recorte de mesas de topo achatado.
+- **Deserto:** sol gigante encostado no horizonte, céu do roxo ao laranja com raios de luz, mesas de pedra vermelha com faixas de estrato, cactos, ocotillos de pontas vermelhas, yuccas, pilares de pedra, bolas de feno, postes de telégrafo com isoladores e uma caixa d'água solitária ao longe. Retas de mais de 1 km.
 - **Tóquio:** noite numa via expressa elevada, com mureta e a cidade lá embaixo. Torres com milhares de janelas acesas, letreiros neon verticais e no topo, outdoors altos, postes com poça de luz, mar de luzes no horizonte e céu estrelado. Faróis e lanternas de todos os carros acesos, com reflexo no asfalto; o carro do jogador projeta o farol na pista. As curvas mais fechadas do jogo.
-- **Litoral:** tarde de sol com o mar turquesa à direita, depois de uma faixa de grama e uma falésia; coqueiros e rochas só do lado da terra.
-- **Serra Nevada:** pinheiros com neve, montes de neve e subidas fortes. Pista lisa: o volante responde mais devagar e o carro abre mais nas curvas.
+- **Litoral:** mar turquesa à direita, visto por cima de uma margem que desce até a falésia de pedra; trilha de brilho do sol cintilando na água e veleiros ao longe. Do lado da terra: vilas de casas brancas com telhado de barro, ciprestes, coqueiros com cocos, buganvílias e agaves.
+- **Serra Nevada:** neve caindo em volta do carro, montanhas de rocha com picos brancos no horizonte, cabanas de madeira com janelas acesas e luz na neve, balizas vermelhas e brancas na beira, bétulas peladas e pedras com neve. Subidas fortes e pista lisa: o volante responde mais devagar e o carro abre mais nas curvas.
 - Os cinco mapas aparecem liberados na aba Destino; os cards "em breve" saíram.
+- **Floresta, nova arte:** bétulas brancas de copa dourada, bordos vermelhos, pinheiros altos ao fundo, samambaias, troncos caídos, pedras com musgo, cerca de madeira na beira e partículas de luz flutuando no sol baixo.
+- Céu de fim de tarde: o céu esquenta perto do sol, com raios de luz suaves (Floresta e Deserto); o chão ganha manchas de cor (folhas, areia, neve azulada) em vez de uma cor só.
+- Os cards da aba Destino mostram o brilho e o lado do sol de cada mapa.
 
 #### Estrada
 - Mão dupla: duas faixas no sentido contrário à esquerda, depois de uma faixa dupla amarela, com acostamento e balizas próprias.
