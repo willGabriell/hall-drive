@@ -26,7 +26,9 @@ const AUTUMN = [0xe9a04f, 0xd9763f, 0xf2c45a, 0x9bb562];
 const BARK = [0x6b4a3a, 0x5a3e32];
 
 export const forest: GameMap = {
-  name: 'forest',
+  id: 'forest',
+  label: 'Floresta',
+  mood: 'Fim de tarde de outono entre pinheiros.',
   skyTop: 0x9cbfd6,
   horizon: 0xf6caa0,
   fogNear: 60,
@@ -37,7 +39,6 @@ export const forest: GameMap = {
   lines: 0xf5efe0,
   hemi: { sky: 0xffe6c8, ground: 0x4d5a3c, intensity: 1.25 },
   sun: { color: 0xffcf96, intensity: 1.6, dir: [-0.45, 0.22, -1] }, // low, ahead-left: driving into the sunset
-  carBody: 0xe07a5f,
   props: [
     { parts: [{ geo: trunk(2), colors: BARK }, { geo: pine, colors: PINE_GREENS }], perTile: 34, near: 4, far: 90, scale: [0.8, 1.5] },
     { parts: [{ geo: trunk(2.6), colors: BARK }, { geo: crown, colors: AUTUMN }], perTile: 12, near: 4, far: 70, scale: [0.8, 1.3] },

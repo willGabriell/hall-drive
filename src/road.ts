@@ -58,7 +58,7 @@ function buildChunkGeometries() {
   return { asphalt, shoulders, lines: mergeGeometries(lines) };
 }
 
-export function createRoad(scene: THREE.Scene, map: GameMap) {
+export function createRoad(parent: THREE.Object3D, map: GameMap) {
   const geo = buildChunkGeometries();
   const mats = {
     asphalt: flat(map.asphalt, 1),
@@ -73,7 +73,7 @@ export function createRoad(scene: THREE.Scene, map: GameMap) {
       new THREE.Mesh(geo.shoulders, mats.shoulders),
       new THREE.Mesh(geo.lines, mats.lines),
     );
-    scene.add(g);
+    parent.add(g);
     return { group: g, k: i - 2 };
   });
 
@@ -83,7 +83,7 @@ export function createRoad(scene: THREE.Scene, map: GameMap) {
     new THREE.MeshLambertMaterial({ color: map.ground }),
   );
   ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
+  parent.add(ground);
 
   return {
     /** Recycles chunks so the road never ends. s = player distance. */

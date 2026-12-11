@@ -19,7 +19,10 @@ export interface Prop {
 
 /** A map is data: palette, light, sky and scenery. Logic stays in the engine files. */
 export interface GameMap {
-  name: string;
+  id: string;
+  label: string;
+  /** one line for the destination card */
+  mood: string;
   skyTop: number;
   horizon: number; // also the fog color, so the world melts into the sky
   fogNear: number;
@@ -30,6 +33,5 @@ export interface GameMap {
   lines: number;
   hemi: { sky: number; ground: number; intensity: number };
   sun: { color: number; intensity: number; dir: [number, number, number] };
-  carBody: number;
   props: Prop[];
 }

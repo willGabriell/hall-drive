@@ -13,7 +13,7 @@ const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
  * hundreds of trees). Tiles recycle like road chunks: a tile that falls behind is re-rolled
  * ahead, inside the fog.
  */
-export function createScenery(scene: THREE.Scene, map: GameMap) {
+export function createScenery(parent: THREE.Object3D, map: GameMap) {
   const material = new THREE.MeshLambertMaterial({ flatShading: true }); // color comes per instance
   const edge = ROAD_HALF + SHOULDER;
   const m = new THREE.Matrix4();
@@ -29,7 +29,7 @@ export function createScenery(scene: THREE.Scene, map: GameMap) {
     const meshes = prop.parts.map((part) => {
       const im = new THREE.InstancedMesh(part.geo, material, count);
       im.frustumCulled = false; // instances span the whole road; the box of the base geometry lies
-      scene.add(im);
+      parent.add(im);
       return im;
     });
     return { prop, meshes };
@@ -76,8 +76,8 @@ export function createScenery(scene: THREE.Scene, map: GameMap) {
   };
 }
 
-/** Gradient sky dome with a low sun, following the player. Fog color = horizon, so they blend. */
-export function createSky(scene: THREE.Scene, map: GameMap) {
+/** Gradient sky dome with a low sun and the map's lights, following the player. */
+export function createSky(parent: THREE.Object3D, map: GameMap) {
   const R = 900;
   const geo = new THREE.SphereGeometry(R, 24, 12);
   const top = new THREE.Color(map.skyTop);
@@ -105,13 +105,12 @@ export function createSky(scene: THREE.Scene, map: GameMap) {
   sun.position.copy(sunDir).multiplyScalar(R * 0.9);
   sun.lookAt(0, 0, 0);
   dome.add(sun);
-  scene.add(dome);
+  parent.add(dome);
 
-  scene.fog = new THREE.Fog(map.horizon, map.fogNear, map.fogFar);
-  scene.add(new THREE.HemisphereLight(map.hemi.sky, map.hemi.ground, map.hemi.intensity));
+  parent.add(new THREE.HemisphereLight(map.hemi.sky, map.hemi.ground, map.hemi.intensity));
   const light = new THREE.DirectionalLight(map.sun.color, map.sun.intensity);
   light.position.copy(sunDir); // directional: only the direction matters
-  scene.add(light);
+  parent.add(light);
 
   return {
     update(s: number, x: number) {

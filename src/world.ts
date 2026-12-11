@@ -1,0 +1,31 @@
+import * as THREE from 'three';
+import type { GameMap } from './maps/map';
+import { createRoad } from './road';
+import { createScenery, createSky } from './scenery';
+
+/** Everything that belongs to a map, under one group so switching maps is dispose + create. */
+export function createWorld(scene: THREE.Scene, map: GameMap) {
+  const root = new THREE.Group();
+  scene.add(root);
+  scene.fog = new THREE.Fog(map.horizon, map.fogNear, map.fogFar); // fog = horizon color: world melts into sky
+  const sky = createSky(root, map);
+  const road = createRoad(root, map);
+  const scenery = createScenery(root, map);
+
+  return {
+    map,
+    update(s: number, x: number) {
+      road.update(s);
+      scenery.update(s);
+      sky.update(s, x);
+    },
+    dispose() {
+      scene.remove(root);
+      root.traverse((o) => {
+        if (o instanceof THREE.InstancedMesh) o.dispose(); // its geometry is owned by the map module, reused next time
+        else if (o instanceof THREE.Mesh) o.geometry.dispose();
+        if (o instanceof THREE.Mesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+      });
+    },
+  };
+}

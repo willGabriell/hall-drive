@@ -1,16 +1,13 @@
 import * as THREE from 'three';
-import { createRoad } from './road';
 import { createCockpit } from './cockpit';
 import { createTraffic } from './traffic';
-import { createScenery, createSky } from './scenery';
-import { forest } from './maps/forest';
+import { createWorld } from './world';
+import { mapById } from './maps';
 import { createHud, type GameState } from './hud';
 import { pressed, read } from './input';
 import { CAR_WID, player, updatePlayer } from './player';
 import { ROAD_HALF, SHOULDER } from './road';
 import { save, settings } from './settings';
-
-const map = forest; // ponytail: one map for v0, a picker comes with hills
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -21,9 +18,15 @@ const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 1000);
 
-const sky = createSky(scene, map);
-const road = createRoad(scene, map);
-const scenery = createScenery(scene, map);
+let world = createWorld(scene, mapById(settings.map));
+
+function setMap(id: string) {
+  world.dispose();
+  world = createWorld(scene, mapById(id));
+  settings.map = world.map.id;
+  save();
+}
+void setMap; // wired to the Destino tab in the menu commits
 const cockpit = createCockpit(scene, camera, settings.color);
 const traffic = createTraffic(scene);
 
@@ -82,9 +85,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 function render(alpha: number) {
   const s = lerp(player.ps, player.s, alpha);
   const x = lerp(player.px, player.x, alpha);
-  road.update(s);
-  scenery.update(s);
-  sky.update(s, x);
+  world.update(s, x);
   traffic.render(alpha);
   cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake);
   hud.update(player.speed, state);

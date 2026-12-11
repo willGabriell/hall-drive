@@ -21,6 +21,8 @@ src/
   traffic.ts    pool de veículos, faixas, seguir o da frente, densidade
   hud.ts        velocímetro, slider de densidade, botão de conectar teclado
   scenery.ts    céu em gradiente + props instanciados ao lado da estrada
+  world.ts      tudo que pertence a um mapa num grupo: trocar mapa = dispose + create
+  settings.ts   escolhas do jogador no localStorage
   maps/map.ts     formato de um mapa
   maps/forest.ts  paleta, fog, céu, cenário (dados, não lógica)
 ```
