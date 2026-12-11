@@ -28,7 +28,8 @@ const BARK = [0x6b4a3a, 0x5a3e32];
 export const forest: GameMap = {
   id: 'forest',
   label: 'Floresta',
-  mood: 'Fim de tarde de outono entre pinheiros.',
+  mood: 'Fim de tarde de outono entre pinheiros. Curvas preguiçosas, morros suaves.',
+  traits: { curves: 1, hills: 1 },
   skyTop: 0x9cbfd6,
   horizon: 0xf6caa0,
   fogNear: 90,

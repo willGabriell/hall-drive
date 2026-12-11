@@ -16,6 +16,17 @@ const setText = (e: HTMLElement, t: string) => {
   if (e.textContent !== t) e.textContent = t;
 };
 
+/** Two small rows of three pips: how curvy and how hilly a map is. */
+function traitBars(card: HTMLElement, t: { curves: number; hills: number }) {
+  const box = el('span', 'traits', card);
+  for (const [label, n] of [['Curvas', t.curves], ['Relevo', t.hills]] as const) {
+    const row = el('span', 'trait', box);
+    row.setAttribute('aria-label', `${label}: ${n} de 3`);
+    el('span', 'trait-name', row, label);
+    for (let i = 1; i <= 3; i++) el('span', i <= n ? 'pip on' : 'pip', row);
+  }
+}
+
 const TABS = [
   ['destino', 'Destino'],
   ['carro', 'Carro'],
@@ -154,6 +165,7 @@ function buildDestino(panel: HTMLElement, opts: MenuOptions) {
     art.style.setProperty('--sun', css(m.sun.color));
     el('span', 'name', card, m.label);
     el('span', 'mood', card, m.mood);
+    traitBars(card, m.traits);
     card.onclick = () => {
       opts.onMap(m.id);
       opts.sound('pop');
@@ -168,6 +180,7 @@ function buildDestino(panel: HTMLElement, opts: MenuOptions) {
     const name = el('span', 'name', card, u.label);
     el('span', 'tag', name, 'em breve');
     el('span', 'mood', card, u.mood);
+    traitBars(card, u.traits);
   }
   const mark = () => cards.forEach(({ card, id }) => card.setAttribute('aria-checked', String(id === settings.map)));
   mark();

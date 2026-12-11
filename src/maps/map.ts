@@ -24,6 +24,8 @@ export interface GameMap {
   label: string;
   /** one line for the destination card */
   mood: string;
+  /** how the road behaves, 1..3, shown as bars on the card */
+  traits: { curves: number; hills: number };
   skyTop: number;
   horizon: number; // also the fog color, so the world melts into the sky
   fogNear: number;
