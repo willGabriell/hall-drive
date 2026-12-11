@@ -87,3 +87,65 @@ Em ordem sugerida, cada linha é um passo independente.
 ## Fora do escopo do v0
 
 Física real, menu de seleção de mapa (só existe forest), modelos 3D importados, mobile e gamepad.
+
+---
+
+# Polimento 1: menu inicial ("tela de rota no painel")
+
+Estrutura escolhida na rodada do impeccable: o menu é a **central multimídia do próprio carro**.
+O jogo abre já em 1ª pessoa, parado no acostamento, com o tráfego passando. Uma tela no centro do painel tem as abas **Destino / Carro / Som** e o botão **Partir**.
+
+## Brief
+
+- **Quem chega:** visitante do post, quase sempre sem teclado Hall Effect (ver PRODUCT.md). Em 5 s ele precisa entender que é uma demo de teclado analógico e conseguir sair dirigindo.
+- **Momento assinatura, "Segure W para partir":** o anel do botão Partir enche na velocidade da profundidade do W.
+  - Meio aperto enche devagar; aperto total enche rápido.
+  - Cheio, a tela afunda no painel e o carro sai do acostamento.
+  - A lib é demonstrada antes do primeiro metro.
+- **Mundo visual:** o que já existe, sem mudança. Low poly, fim de tarde, creme `#fff6e8` com tinta `#3d3340` e acento `#e07a5f`, system-ui. A tela ganha moldura na cor do painel (`#4a4350`) para parecer parte do carro, não um modal.
+- **Navegação sem digitar,** porque placas analógicas param de mandar eventos de tecla:
+  - mouse em tudo;
+  - A/D trocam de aba;
+  - W segurado parte;
+  - P abre e fecha a pausa.
+
+  As teclas são lidas por profundidade (`pressed()`), então funcionam nos dois teclados.
+- **Abas:**
+  - **Destino:** cards de mapa gerados dos dados do mapa (nome, frase de clima, faixa com as cores reais da paleta) e densidade do trânsito. Mapa futuro aparece como card "em breve", desabilitado. Sem screenshots falsos.
+  - **Carro:** chips de pintura. O capô recolore ao vivo, que é o que se vê de dentro. Os dados já preveem modelos, mas a UI só mostra modelo quando existir um segundo.
+  - **Som:** Geral, Efeitos e Música (sliders + mudo), salvos no navegador. Uma linha avisa que o áudio chega em breve, até ele existir.
+- **Barra de status da tela:** "Teclado comum · Conectar Hall Effect" ou "Hall Effect: M75". A conexão sai do canto da tela de jogo e vai pra cá.
+- **Pausa = a mesma tela.** P traz a central de volta com "Continuar" no lugar de "Partir", e trocar de mapa na pausa leva de volta ao acostamento.
+- **HUD dirigindo:** teclas WASD e velocímetro ficam. O painel de densidade sai do canto (vai pro Destino) e sobra um botão discreto de pausa.
+- **Estados:**
+  - primeira visita (dicas de controle no topo da tela);
+  - voltando (lembra mapa, cor, volume e densidade);
+  - sem WebHID (o botão Conectar some e o status diz por quê);
+  - `prefers-reduced-motion` (sem órbita nem afundar da tela, só fade).
+- **Fora do escopo:**
+  - áudio real;
+  - mapa hills;
+  - modelos de carro;
+  - tela de calibração (deadzone/curva) — fica para depois, numa aba "Teclado" só quando houver placa conectada.
+
+## Commits
+
+| # | Commit | Pronto quando |
+|---|---|---|
+| 1 | `settings.ts`: mapa, cor, densidade e volumes no `localStorage` | recarregar a página mantém as escolhas |
+| 2 | Estados do jogo `menu → dirigindo ⇄ pausa` em `main.ts`; começa parado no acostamento | dá pra jogar sem menu visual, só por P |
+| 3 | `world.ts` + `maps/index.ts`: mundo recriável por mapa (`createWorld(map)` / `dispose`) | trocar mapa em runtime sem recarregar |
+| 4 | Central multimídia: moldura no painel, abas, status, Partir; mouse + A/D | menu navegável |
+| 5 | "Segure W para partir": anel enche pela profundidade, tela afunda, carro sai do acostamento | assinatura funcionando |
+| 6 | Aba Destino: cards de mapa a partir dos dados + densidade | escolher mapa e trânsito |
+| 7 | Aba Carro: chips de pintura com o capô recolorindo ao vivo; tipo `CarModel` | escolher cor |
+| 8 | Aba Som: Geral, Efeitos, Música e mudo, salvos | sliders persistem |
+| 9 | Pausa reutiliza a central; HUD enxuto | fluxo completo |
+| 10 | Passe final: motion, reduced-motion, telas baixas, detector do impeccable, review de acabamento | pronto pra post |
+
+## Depois do menu
+
+1. Áudio: motor por velocidade, vento, rádio lo-fi; os sliders ganham função.
+2. Mapa hills (elevação em `road.at`).
+3. Segundo modelo de carro.
+4. Aba Teclado com calibração.
