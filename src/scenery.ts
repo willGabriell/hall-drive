@@ -163,6 +163,7 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
   parent.add(light);
 
   return {
+    dome,
     update(s: number, x: number) {
       toWorld(s, x, 0, dome.position); // position only: the sun stays put in the world
     },

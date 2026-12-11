@@ -25,6 +25,7 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Carros trocam de faixa: presos atrás de alguém mais lento por 3 s, ligam a seta por 1,6 s, conferem a brecha (inclusive você) e passam em 2 s, virando o nariz; voltam para a direita quando a pista está livre. Caminhões ficam nas faixas da direita. 12 min simulados sem nenhuma sobreposição (folga mínima 11,6 m).
 - Card de destino mostra como a estrada se comporta: uma linha de clima e dois medidores de 3 traços (Curvas, Relevo).
 - HUD de leitura rápida: velocímetro maior e em itálico (44–64 px), rótulo km/h e botão de pausa em 18 px, e um chip discreto com o nome do mapa e os km rodados. Chips do HUD quase opacos para o texto secundário passar de 4,5:1 mesmo sobre o asfalto. Textos pequenos do menu sobem para 13–15 px.
+- Origem flutuante: a cada 2 km o mundo é deslocado de volta para perto de (0, 0), evitando o tremido de precisão de float em viagens longas. Testado por 8 km: estrada e árvores continuam ao lado do carro depois de cada deslocamento.
 
 ### Corrigido
 - Sliders de volume agora aplicam o ganho ao quadrado: antes, quase toda a mudança audível ficava no quinto inferior do curso.

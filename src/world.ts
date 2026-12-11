@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import type { GameMap } from './maps/map';
 import { createRoad } from './road';
 import { createScenery, createSky } from './scenery';
-import { resetTrack } from './track';
+import { frameAt, rebase, resetTrack } from './track';
+
+const REBASE = 2000; // m from the origin before the world is shifted back
 
 /** Everything that belongs to a map, under one group so switching maps is dispose + create. */
 /** s: where the player is now; the new road starts straight from there. */
@@ -18,6 +20,22 @@ export function createWorld(scene: THREE.Scene, map: GameMap, s: number) {
   return {
     map,
     update(s: number, x: number) {
+      const f = frameAt(s);
+      if (Math.hypot(f.x, f.z) > REBASE) {
+        // Baked geometry moves with the table; things placed every frame (car, traffic, sky) follow on their own.
+        const { dx, dz } = rebase(s);
+        for (const o of root.children) {
+          if (o === sky.dome || o instanceof THREE.Light) continue;
+          if (o instanceof THREE.InstancedMesh) {
+            const a = o.instanceMatrix.array;
+            for (let i = 0; i < o.count; i++) {
+              a[i * 16 + 12] -= dx;
+              a[i * 16 + 14] -= dz;
+            }
+            o.instanceMatrix.needsUpdate = true;
+          } else if (o instanceof THREE.Mesh) o.geometry.translate(-dx, 0, -dz);
+        }
+      }
       road.update(s);
       scenery.update(s);
       sky.update(s, x);

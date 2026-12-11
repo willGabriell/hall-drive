@@ -89,6 +89,19 @@ function extend(s: number) {
 }
 
 /** Road height at s. */
+/**
+ * Floating origin: shifts the whole table so s sits at world (0, 0) and returns the shift.
+ * GPU floats are 32-bit; far from the origin, vertices snap to a coarse grid and shimmer.
+ */
+export function rebase(s: number) {
+  const { x: dx, z: dz } = frameAt(s);
+  for (let i = 0; i < px.length; i++) {
+    px[i] -= dx;
+    pz[i] -= dz;
+  }
+  return { dx, dz };
+}
+
 export function heightAt(s: number) {
   if (!P.hills) return 0;
   return P.hills * (0.6 * Math.sin(s / 110) + 0.4 * Math.sin(s / 260 + 1.3));
