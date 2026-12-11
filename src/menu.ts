@@ -1,6 +1,8 @@
 import '@fontsource-variable/nunito';
 import type { GameState } from './hud';
 import { analog, board, connect, hidSupported, pressed } from './input';
+import { MAPS, UPCOMING } from './maps';
+import { settings } from './settings';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, text = '') => {
   const e = document.createElement(tag);
@@ -26,6 +28,67 @@ const LEAVE_MS = 560; // matches .unit transition
 export interface MenuOptions {
   /** Partir from the menu, Continuar from pause. */
   onGo(): void;
+  onMap(id: string): void;
+  onDensity(perKm: number): void;
+}
+
+const css = (hex: number) => `#${hex.toString(16).padStart(6, '0')}`;
+const trafficWord = (v: number) => (v === 0 ? 'vazio' : v < 15 ? 'leve' : v < 35 ? 'moderado' : 'intenso');
+
+/** Destino: one card per map, its art drawn from the map's real palette; upcoming maps disabled. */
+function buildDestino(panel: HTMLElement, opts: MenuOptions) {
+  const routes = el('div', 'routes', panel);
+  routes.setAttribute('role', 'radiogroup');
+  routes.setAttribute('aria-label', 'Mapa');
+
+  const cards = MAPS.map((m) => {
+    const card = el('button', 'route', routes);
+    card.type = 'button';
+    card.setAttribute('role', 'radio');
+    const art = el('span', 'art', card);
+    art.style.setProperty('--sky', css(m.skyTop));
+    art.style.setProperty('--hz', css(m.horizon));
+    art.style.setProperty('--ground', css(m.ground));
+    art.style.setProperty('--road', css(m.asphalt));
+    art.style.setProperty('--sun', css(m.sun.color));
+    el('span', 'name', card, m.label);
+    el('span', 'mood', card, m.mood);
+    card.onclick = () => {
+      opts.onMap(m.id);
+      mark();
+    };
+    return { card, id: m.id };
+  });
+  for (const u of UPCOMING) {
+    const card = el('div', 'route soon', routes);
+    card.setAttribute('aria-disabled', 'true');
+    el('span', 'art', card);
+    const name = el('span', 'name', card, u.label);
+    el('span', 'tag', name, 'em breve');
+    el('span', 'mood', card, u.mood);
+  }
+  const mark = () => cards.forEach(({ card, id }) => card.setAttribute('aria-checked', String(id === settings.map)));
+  mark();
+
+  const density = el('label', 'traffic', panel);
+  const head = el('span', 'traffic-head', density);
+  el('span', '', head, 'Trânsito');
+  const value = el('span', 'traffic-value', head);
+  const slider = el('input', '', density);
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = '60';
+  slider.value = String(settings.density);
+  const show = () => {
+    const v = Number(slider.value);
+    value.textContent = `${trafficWord(v)} · ${v} por km`;
+  };
+  slider.oninput = () => {
+    show();
+    opts.onDensity(Number(slider.value));
+  };
+  show();
+  return { sync: () => ((slider.value = String(settings.density)), show(), mark()) };
 }
 
 /**
@@ -67,6 +130,8 @@ export function createMenu(opts: MenuOptions) {
     p.setAttribute('role', 'tabpanel');
     p.setAttribute('aria-labelledby', `tab-${id}`);
   }
+
+  const destino = buildDestino(panels.destino, opts);
 
   let current = 0;
   function select(i: number) {
@@ -121,6 +186,7 @@ export function createMenu(opts: MenuOptions) {
         if (last !== null || state !== 'driving') show(state !== 'driving');
         last = state;
         charge = 0;
+        destino.sync(); // the HUD may have changed density while driving
       }
       if (state === 'driving') return;
 

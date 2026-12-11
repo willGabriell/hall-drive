@@ -28,7 +28,6 @@ function setMap(id: string) {
   settings.map = world.map.id;
   save();
 }
-void setMap; // wired to the Destino tab in the menu commits
 const cockpit = createCockpit(scene, camera, settings.color);
 const traffic = createTraffic(scene);
 
@@ -50,18 +49,31 @@ const togglePause = () => {
 };
 addEventListener('blur', () => state === 'driving' && (state = 'paused')); // tabbing away never costs anything
 
-const menu = createMenu({ onGo: drive });
+function setDensity(perKm: number) {
+  traffic.setDensity(perKm);
+  settings.density = perKm;
+  save();
+}
+
+const menu = createMenu({
+  onGo: drive,
+  onMap(id) {
+    if (id === world.map.id) return;
+    setMap(id);
+    if (state === 'paused') {
+      state = 'menu'; // new map: start again from the shoulder
+      park();
+    }
+  },
+  onDensity: setDensity,
+});
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let look = 1; // camera glances at the head unit while it's open
 
 traffic.setDensity(settings.density);
 const hud = createHud({
   density: settings.density,
-  onDensity(perKm) {
-    traffic.setDensity(perKm);
-    settings.density = perKm;
-    save();
-  },
+  onDensity: setDensity,
   onPause: togglePause,
 });
 

@@ -33,3 +33,4 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Central multimídia no painel (menu inicial e pausa): status do teclado com botão de conectar, frase de apresentação, abas Destino/Carro/Som (mouse, setas ou A/D por profundidade) e botão Partir/Continuar. A câmera olha para o console enquanto a central está aberta.
 - Fonte Nunito (self-hosted via @fontsource) e CSS movido para `src/style.css`.
 - "Segure W para partir/continuar": o botão enche na velocidade da profundidade do W (aperto total ~0,9 s, meio aperto o dobro); a central afunda no painel ao sair e sobe ao voltar. Clique também funciona.
+- Aba Destino: card por mapa com miniatura desenhada a partir das cores reais do mapa (céu, sol, chão, estrada), Colinas como "em breve", e slider de trânsito. Trocar de mapa na pausa volta ao acostamento.
