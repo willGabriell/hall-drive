@@ -14,10 +14,22 @@ export const SHOULDER = 1.8;
 /** Center x of lane i (0 = leftmost). */
 export const laneX = (i: number) => (i - (LANES - 1) / 2) * LANE_W;
 
+// Oncoming lanes sit left of ours, past a double yellow line. x = 0 stays the middle of our
+// side, so the player, camera and our traffic never notice the road got wider.
+export const ONCOMING = 2;
+const MEDIAN = 0.6; // between our left lane edge and theirs: the double yellow line
+/** Distance from x = 0 to the left edge of the asphalt. */
+export const ROAD_LEFT = ROAD_HALF + MEDIAN + ONCOMING * LANE_W;
+/** Center x of oncoming lane i (0 = next to the yellow line). */
+export const oncomingX = (i: number) => -ROAD_HALF - MEDIAN - LANE_W / 2 - i * LANE_W;
+/** Distance from the road as if it were symmetric: the left side measures from its own edge. */
+export const away = (x: number) => (x < 0 ? -x - (ROAD_LEFT - ROAD_HALF) : x);
+
 export { place };
 
 const CHUNK = 54; // multiple of the dash period so dashes tile
 const CHUNKS = 10; // 540 m, past the fog
+const YELLOW = 0xf2c45a;
 const DASH = 3;
 const DASH_PERIOD = 9;
 const LINE_W = 0.15;
@@ -86,7 +98,7 @@ const CHEVRON = { 1: chevron(1), [-1]: chevron(-1) } as Record<number, THREE.Buf
 
 const dummy = new THREE.Object3D();
 function baked(src: THREE.BufferGeometry, s: number, x: number) {
-  place(dummy, s, x, liftAt(Math.abs(x)));
+  place(dummy, s, x, liftAt(away(x)));
   dummy.updateMatrix();
   return src.clone().applyMatrix4(dummy.matrix);
 }
@@ -94,53 +106,60 @@ function baked(src: THREE.BufferGeometry, s: number, x: number) {
 function furniture(s0: number) {
   const out: THREE.BufferGeometry[] = [];
   const x = ROAD_HALF + SHOULDER + 0.4;
-  for (let s = s0; s < s0 + CHUNK; s += POST_EVERY) out.push(baked(POST, s, -x), baked(POST, s, x));
+  const xl = ROAD_LEFT + SHOULDER + 0.4;
+  for (let s = s0; s < s0 + CHUNK; s += POST_EVERY) out.push(baked(POST, s, -xl), baked(POST, s, x));
   for (let s = s0 + 9; s < s0 + CHUNK; s += CHEVRON_EVERY) {
     const k = curveAt(s);
     if (Math.abs(k) < CHEVRON_MIN_CURVE) continue;
     const dir = k > 0 ? 1 : -1; // bends right: sign on the left (outside), arrow points right
-    out.push(baked(CHEVRON[dir], s, -dir * (x + 0.8)));
+    out.push(baked(CHEVRON[dir], s, dir > 0 ? -(xl + 0.8) : x + 0.8));
   }
   return mergeGeometries(out);
 }
 
 function buildChunk(s0: number, map: GameMap) {
   const edge = ROAD_HALF + SHOULDER;
-  const asphalt = ribbon(across(-ROAD_HALF, ROAD_HALF * 2), s0, CHUNK);
+  const edgeL = ROAD_LEFT + SHOULDER;
+  const asphalt = ribbon(across(-ROAD_LEFT, ROAD_LEFT + ROAD_HALF), s0, CHUNK);
   const shoulders = mergeGeometries([
-    ribbon(across(-edge, SHOULDER), s0, CHUNK),
+    ribbon(across(-edgeL, SHOULDER), s0, CHUNK),
     ribbon(across(ROAD_HALF, SHOULDER), s0, CHUNK),
   ]);
   const lines: THREE.BufferGeometry[] = [
-    ribbon(across(-ROAD_HALF + 0.2, LINE_W), s0, CHUNK),
+    ribbon(across(-ROAD_LEFT + 0.2, LINE_W), s0, CHUNK),
     ribbon(across(ROAD_HALF - 0.2 - LINE_W, LINE_W), s0, CHUNK),
   ];
-  for (let i = 1; i < LANES; i++) {
-    const x = -ROAD_HALF + i * LANE_W - LINE_W / 2;
-    for (let s = 0; s < CHUNK; s += DASH_PERIOD) lines.push(ribbon(across(x, LINE_W), s0 + s, DASH));
-  }
+  const dashed = (x: number) => {
+    for (let s = 0; s < CHUNK; s += DASH_PERIOD) lines.push(ribbon(across(x - LINE_W / 2, LINE_W), s0 + s, DASH));
+  };
+  for (let i = 1; i < LANES; i++) dashed(-ROAD_HALF + i * LANE_W);
+  for (let i = 1; i < ONCOMING; i++) dashed(oncomingX(i) + LANE_W / 2);
+  const mid = -ROAD_HALF - MEDIAN / 2; // double yellow: no crossing
+  const center = mergeGeometries([ribbon(across(mid + 0.08, LINE_W), s0, CHUNK), ribbon(across(mid - 0.08 - LINE_W, LINE_W), s0, CHUNK)]);
   const out = [edge, edge + 6, edge + 20, edge + 50, edge + 100, edge + GROUND_W];
+  const outL = out.map((d) => -(d + edgeL - edge)).reverse();
   const cliff = edge + 9; // sea maps: a short grassy verge, then straight down below the sea
   const ground = mergeGeometries([
-    ribbon(out.map((d) => -d).reverse(), s0, CHUNK, true),
+    ribbon(outL, s0, CHUNK, (x) => liftAt(away(x))),
     map.sea === undefined
       ? ribbon(out, s0, CHUNK, true)
       : ribbon([edge, edge + 5, cliff, cliff + 1.5], s0, CHUNK, (x) => (x > cliff ? -30 : liftAt(x))),
   ]);
-  return { asphalt, shoulders, lines: mergeGeometries(lines), ground, furniture: furniture(s0) };
+  return { asphalt, shoulders, lines: mergeGeometries(lines), center, ground, furniture: furniture(s0) };
 }
 
-type Part = 'asphalt' | 'shoulders' | 'lines' | 'ground' | 'furniture';
+type Part = 'asphalt' | 'shoulders' | 'lines' | 'center' | 'ground' | 'furniture';
 
 export function createRoad(parent: THREE.Object3D, map: GameMap) {
   const mats: Record<Part, THREE.Material> = {
     asphalt: flat(map.asphalt, 1),
     shoulders: flat(map.shoulder, 1),
     lines: flat(map.lines, 2),
+    center: flat(YELLOW, 2),
     ground: new THREE.MeshLambertMaterial({ color: map.ground }),
     furniture: vertexColored(),
   };
-  const parts: Part[] = ['asphalt', 'shoulders', 'lines', 'ground', 'furniture'];
+  const parts: Part[] = ['asphalt', 'shoulders', 'lines', 'center', 'ground', 'furniture'];
 
   // Each chunk owns its geometry, rebuilt for its new stretch of road when it recycles.
   const chunks = Array.from({ length: CHUNKS }, () => {

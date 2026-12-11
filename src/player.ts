@@ -130,9 +130,11 @@ export function updatePlayer(c: Controls, dt: number, auto = true) {
   p.lateralVel += (target - p.lateralVel) * Math.min(1, STEER_SMOOTH * grip * dt);
   p.x += p.lateralVel * dt;
 
-  const edge = ROAD_HALF + SHOULDER - CAR_WID / 2;
-  if (Math.abs(p.x) > edge) {
-    p.x = Math.sign(p.x) * edge;
+  // Right: the shoulder's outer edge. Left: wheels may touch the double yellow, never cross it.
+  const right = ROAD_HALF + SHOULDER - CAR_WID / 2;
+  const left = -ROAD_HALF + CAR_WID / 2 - 0.3;
+  if (p.x > right || p.x < left) {
+    p.x = p.x > right ? right : left;
     p.lateralVel = 0;
   }
 

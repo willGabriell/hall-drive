@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LANES, LANE_W, laneX, place } from './road';
+import { LANES, LANE_W, ONCOMING, laneX, oncomingX, place } from './road';
 import { boxAt, merge, paint, prism, tuck, vertexColored } from './mesh';
 import { player, CAR_LEN, CAR_WID } from './player';
 
@@ -282,17 +282,69 @@ const BLINK_TIME = 1.6; // s of signalling before moving over
 const LANE_SPEED = 1.75; // m/s sideways: 2 s per lane
 const PATIENCE = 3; // s stuck before looking for a way around
 
+const ONCOMING_POOL = 24;
+const ONCOMING_SHARE = 0.7; // oncoming vehicles per km, as a share of the chosen density
+
 export function createTraffic(scene: THREE.Scene) {
-  const pool: Vehicle[] = Array.from({ length: POOL }, (_, i) => {
+  const make = (i: number, colorStep: number): Vehicle => {
     const kind = i % TRUCK_EVERY === TRUCK_EVERY - 1 ? TRUCK : CARS[(i - Math.floor(i / TRUCK_EVERY)) % CARS.length]; // count cars only, or the truck slot always eats the pickup
-    const { group, tail, blinkers } = build(kind, PALETTE[(i * 3) % PALETTE.length]); // *3: trucks don't all share a color
+    const { group, tail, blinkers } = build(kind, PALETTE[(i * colorStep) % PALETTE.length]); // trucks don't all share a color
     group.visible = false;
     scene.add(group);
     return {
       kind, group, tail, blinkers, active: false, lane: 0, s: 0, ps: 0, speed: 0, target: 0, braking: false,
       x: 0, px: 0, blink: 0, blinkT: 0, wantLane: 0, patience: 0, voice: 0.8 + Math.random() * 0.45,
     };
-  });
+  };
+  const pool = Array.from({ length: POOL }, (_, i) => make(i, 3));
+  // Oncoming traffic: drives toward the player (s falls), keeps its lane and follows the car
+  // ahead with the same IDM. The double yellow keeps the player out, so no lane changes or bumps.
+  const oncoming = Array.from({ length: ONCOMING_POOL }, (_, i) => make(i, 5));
+  let oncomingFilled = false;
+
+  function spawnOncoming(v: Vehicle, sMin: number, sMax: number) {
+    for (let tries = 0; tries < 4; tries++) {
+      const lane = v.kind === TRUCK ? ONCOMING - 1 : Math.floor(Math.random() * ONCOMING); // trucks keep to their right
+      const s = rand(sMin, sMax);
+      if (Math.abs(player.s - s) < 20) continue;
+      const target = rand(v.kind.vMin, v.kind.vMax) + (ONCOMING - 1 - lane) * 2;
+      let speed = target;
+      let ok = true;
+      for (const o of oncoming) {
+        if (!o.active || o.lane !== lane) continue;
+        const gap = Math.abs(o.s - s) - (o.kind.len + v.kind.len) / 2;
+        if (gap < MIN_GAP) ok = false;
+        else if (o.s < s) speed = Math.min(speed, o.speed + Math.sqrt(2 * IDM_B * (gap - IDM_S0))); // it's ahead of us
+        else if ((o.speed - speed) ** 2 / (2 * IDM_B) > gap - IDM_S0) ok = false; // the one behind couldn't stop
+      }
+      if (!ok) continue;
+      Object.assign(v, { active: true, lane, s, ps: s, x: oncomingX(lane), px: oncomingX(lane), target, speed });
+      v.group.visible = true;
+      return;
+    }
+  }
+
+  function updateOncoming(dt: number) {
+    const wanted = Math.min(ONCOMING_POOL, Math.round((density * ONCOMING_SHARE * waveAt(player.s - 300) * (AHEAD + BEHIND)) / 1000));
+    const active = oncoming.filter((v) => v.active);
+    if (!oncomingFilled) {
+      for (const v of oncoming.slice(0, wanted)) spawnOncoming(v, player.s - BEHIND, player.s + AHEAD);
+      oncomingFilled = true;
+    } else if (active.length < wanted) spawnOncoming(oncoming.find((v) => !v.active)!, player.s + HIDDEN_AHEAD, player.s + AHEAD); // they come from ahead
+    for (let l = 0; l < ONCOMING; l++) {
+      const list = active.filter((v) => v.lane === l).sort((a, b) => a.s - b.s); // leader = next lower s
+      list.forEach((v, i) => {
+        const lead = list[i - 1];
+        const a = lead ? idm(v.speed, v.target, v.s - lead.s - (lead.kind.len + v.kind.len) / 2, v.speed - lead.speed) : idm(v.speed, v.target, 1e9, 0);
+        v.ps = v.s;
+        v.px = v.x;
+        v.speed = Math.max(0, v.speed + a * dt);
+        v.s -= v.speed * dt;
+        v.braking = a < -1;
+      });
+    }
+    for (const v of active) if (v.s < player.s - BEHIND || v.s > player.s + AHEAD + 100) v.active = v.group.visible = false;
+  }
 
   /** In lane l, or partly in it mid lane change. */
   const occupies = (o: Vehicle, l: number) => o.lane === l || Math.abs(o.x - laneX(l)) < LANE_W - 0.5;
@@ -456,6 +508,8 @@ export function createTraffic(scene: THREE.Scene) {
       for (const v of active) laneChange(v, dt);
 
       for (const v of active) if (v.s < player.s - BEHIND - 50 || v.s > player.s + AHEAD + 100) despawn(v);
+
+      updateOncoming(dt);
     },
 
     /**
@@ -470,6 +524,12 @@ export function createTraffic(scene: THREE.Scene) {
         const dx = v.x - player.x;
         const dist = Math.hypot(v.s - player.s, dx);
         if (!best || dist < best.dist) best = { dist, dx, truck: v.kind === TRUCK, rel: Math.abs(v.speed - player.speed), voice: v.voice };
+      }
+      for (const v of oncoming) {
+        if (!v.active) continue;
+        const dx = v.x - player.x;
+        const dist = Math.hypot(v.s - player.s, dx);
+        if (!best || dist < best.dist) best = { dist, dx, truck: v.kind === TRUCK, rel: v.speed + player.speed, voice: v.voice }; // head-on: speeds add
       }
       return best;
     },
@@ -509,7 +569,8 @@ export function createTraffic(scene: THREE.Scene) {
 
     /** Active vehicles as plain data, for checks in ?debug. */
     snapshot() {
-      return pool.filter((v) => v.active).map((v) => ({ s: v.s, x: v.x, lane: v.lane, len: v.kind.len, wid: v.kind.wid, blink: v.blink, speed: v.speed }));
+      const data = (v: Vehicle, dir: number) => ({ s: v.s, x: v.x, lane: v.lane, len: v.kind.len, wid: v.kind.wid, blink: v.blink, speed: v.speed, dir });
+      return [...pool.filter((v) => v.active).map((v) => data(v, 1)), ...oncoming.filter((v) => v.active).map((v) => data(v, -1))];
     },
 
     render(alpha: number) {
@@ -521,6 +582,12 @@ export function createTraffic(scene: THREE.Scene) {
         const on = blinkOn();
         v.blinkers[0].visible = on && v.blink === -1;
         v.blinkers[1].visible = on && v.blink === 1;
+      }
+      for (const v of oncoming) {
+        if (!v.active) continue;
+        place(v.group, v.ps + (v.s - v.ps) * alpha, v.x);
+        v.group.rotation.y += Math.PI; // facing us
+        v.tail.material = v.braking ? TAIL_ON : TAIL_OFF;
       }
     },
   };

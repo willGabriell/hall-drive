@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameMap } from './maps/map';
-import { ROAD_HALF, SHOULDER, place } from './road';
+import { ROAD_HALF, ROAD_LEFT, SHOULDER, away, place } from './road';
 import { liftAt, toWorld } from './track';
 
 const TILE = 60; // m of road per scenery tile
@@ -18,6 +18,7 @@ export function createScenery(parent: THREE.Object3D, map: GameMap) {
   const material = new THREE.MeshLambertMaterial({ flatShading: true }); // color comes per instance
   const glow = new THREE.MeshBasicMaterial(); // neon and lit windows: unlit, still fogged
   const edge = ROAD_HALF + SHOULDER;
+  const edgeL = ROAD_LEFT + SHOULDER;
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const pos = new THREE.Vector3();
@@ -44,9 +45,9 @@ export function createScenery(parent: THREE.Object3D, map: GameMap) {
         const idx = tile * prop.perTile + i;
         const side = map.sea !== undefined || Math.random() < 0.5 ? -1 : 1; // sea maps: right side is water
         const t = Math.random();
-        const x = side * (edge + prop.near + (prop.far - prop.near) * t * t); // denser near the road
+        const x = side * ((side < 0 ? edgeL : edge) + prop.near + (prop.far - prop.near) * t * t); // denser near the road
         const s = s0 + Math.random() * TILE;
-        place(dummy, s, x, liftAt(Math.abs(x)));
+        place(dummy, s, x, liftAt(away(x)));
         pos.copy(dummy.position);
         q.setFromAxisAngle(up, Math.random() * Math.PI * 2);
         const size = rand(prop.scale[0], prop.scale[1]);
