@@ -11,7 +11,7 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 
 #### Mapas
 - **Deserto:** pôr do sol entre mesas de pedra vermelha, cactos, postes e retas de mais de 1 km; o horizonte vira um recorte de mesas de topo achatado.
-- **Tóquio:** anoitecer rosa entre prédios com janelas acesas e letreiros neon (sem luz, brilham sempre), lojas e postes na calçada; horizonte de prédios; as curvas mais fechadas do jogo.
+- **Tóquio:** noite numa via expressa elevada, com mureta e a cidade lá embaixo. Torres com milhares de janelas acesas, letreiros neon verticais e no topo, outdoors altos, postes com poça de luz, mar de luzes no horizonte e céu estrelado. Faróis e lanternas de todos os carros acesos, com reflexo no asfalto; o carro do jogador projeta o farol na pista. As curvas mais fechadas do jogo.
 - **Litoral:** tarde de sol com o mar turquesa à direita, depois de uma faixa de grama e uma falésia; coqueiros e rochas só do lado da terra.
 - **Serra Nevada:** pinheiros com neve, montes de neve e subidas fortes. Pista lisa: o volante responde mais devagar e o carro abre mais nas curvas.
 - Os cinco mapas aparecem liberados na aba Destino; os cards "em breve" saíram.
@@ -20,6 +20,10 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Mão dupla: duas faixas no sentido contrário à esquerda, depois de uma faixa dupla amarela, com acostamento e balizas próprias.
 - Tráfego na contramão: segue o carro da frente, mantém a faixa (caminhões na da beira) e soma as velocidades no som de passagem. Volume em 70% do trânsito escolhido.
 - Ultrapassagem: o carro pode cruzar a faixa amarela. Quem vem de frente freia cedo ao ver o jogador na sua faixa; batida de frente para os dois carros, sem game over.
+- Quem vem de frente pisca o farol alto ao ver o jogador na sua faixa e buzina se ele não sai (caminhão com buzina grave e longa).
+
+#### Carros
+- **Cupê:** segundo modelo, escolhido na aba Carro. Motor mais forte, giro até 7200 rpm, cinco marchas mais longas (passa dos 180 km/h), banco mais baixo, capô comprido com faixas e ronco de seis cilindros.
 
 ## [0.3.0] - 2026-12-11
 
