@@ -17,3 +17,5 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - HUD com teclas WASD que enchem conforme a profundidade do aperto.
 - Física do carro: aceleração, freio, arrasto, acostamento mais lento; esterço proporcional à profundidade da tecla (0–100 km/h em ~6 s, máxima ~145 km/h).
 - Render interpolado entre passos da simulação (suave em monitores de 144 Hz).
+- Cockpit low poly em 1ª pessoa: capô, painel, colunas, teto e volante que gira conforme a profundidade do esterço.
+- Câmera: FOV aumenta com a velocidade, leve trepidação da estrada, olha na direção do deslocamento lateral.

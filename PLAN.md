@@ -16,7 +16,8 @@ src/
   main.ts       loop com passo fixo, cena, renderer, liga os módulos
   input.ts      único arquivo que conhece a analogkb → { throttle, brake, steer }
   road.ts       road.at(s) → posição/direção no mundo + chunks reciclados
-  player.ts     física do carro em road-space + câmera 1ª pessoa
+  player.ts     física do carro em road-space (só simulação)
+  cockpit.ts    cockpit low poly + câmera 1ª pessoa (só leitura do player)
   traffic.ts    pool de veículos, faixas, seguir o da frente, densidade
   hud.ts        velocímetro, slider de densidade, botão de conectar teclado
   maps/forest.ts  paleta, fog, céu, cenário (dados, não lógica)

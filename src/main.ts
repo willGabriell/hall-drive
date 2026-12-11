@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createRoad, place } from './road';
+import { createRoad } from './road';
+import { createCockpit } from './cockpit';
 import { updateHud } from './hud';
 import { read } from './input';
 import { player, updatePlayer } from './player';
@@ -7,6 +8,7 @@ import { player, updatePlayer } from './player';
 // ponytail: palette lives here until maps/forest.ts exists (commit 9)
 const SKY = 0xf3c9a0;
 const GROUND = 0x7a9a5b;
+const CAR_BODY = 0xe07a5f;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -25,6 +27,7 @@ sun.position.set(-50, 30, -100);
 scene.add(sun);
 
 const road = createRoad(scene, GROUND);
+const cockpit = createCockpit(scene, camera, CAR_BODY);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -48,7 +51,7 @@ function render(alpha: number) {
   const s = lerp(player.ps, player.s, alpha);
   const x = lerp(player.px, player.x, alpha);
   road.update(s);
-  place(camera, s, x, 1.2);
+  cockpit.update(s, x, player.speed, player.lateralVel, player.steer);
   updateHud();
   renderer.render(scene, camera);
 }
