@@ -1,0 +1,13 @@
+# Changelog
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
+
+Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fechada
+(seção nova com número e data, tag git) quando o autor do projeto autorizar.
+
+## [Não lançado]
+
+### Adicionado
+- Scaffold: Vite + TypeScript + three.js + analogkb.
+- Cena base com céu, fog, luz e chão; loop com passo fixo de 60 Hz.
+- PLAN.md com o plano do core (v0) e o roadmap depois dele.
