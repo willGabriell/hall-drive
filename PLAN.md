@@ -342,6 +342,11 @@ a mão direita sai do volante, empurra a alavanca e volta.
   painel; e um no meio da troca.
 - Medição F1 antes e depois do commit 3: os braços novos não devem somar mais que ~6 draw calls.
 
+**Feito (2026-12-11).** Commits 3–5 saíram juntos (IK, alavanca e animação dependem um do
+outro). Medição: 0–100 km/h em 6,7 s no automático (antes 6,2 s), topo ~160 km/h (antes ~146);
+**113 draw calls** e 37 mil triângulos parado no acostamento com 7 veículos (antes 109). O tempo
+de frame não foi medido de novo: o painel do navegador estava oculto (1 fps).
+
 ## Fora do escopo
 
 Embreagem, H-pattern, motor morrendo, câmbio diferente por modelo de carro (vem com o segundo carro).
