@@ -7,8 +7,9 @@ import { createHud, type GameState } from './hud';
 import { createMenu } from './menu';
 import './style.css';
 import { createAudio } from './audio';
-import { pressed, read } from './input';
-import { CAR_WID, player, updatePlayer } from './player';
+import { createCarSounds } from './sounds';
+import { analog, pressed, read } from './input';
+import { CAR_WID, player, revRpm, updatePlayer } from './player';
 import { ROAD_HALF, SHOULDER } from './road';
 import { save, settings } from './settings';
 
@@ -57,6 +58,7 @@ function setDensity(perKm: number) {
 }
 
 const audio = createAudio();
+const carSounds = createCarSounds(audio);
 
 const menu = createMenu({
   onGo: drive,
@@ -116,6 +118,16 @@ function render(alpha: number, frameDt: number) {
   cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake, look);
   hud.update(player.speed, state);
   menu.update(state, frameDt);
+
+  // Parked in the menu, W revs the engine as the start bar fills.
+  const rev = state === 'menu' ? analog.depth('KeyW') : player.throttle;
+  carSounds.update({
+    rpm: state === 'menu' ? revRpm(rev) : player.rpm,
+    throttle: rev,
+    speed: player.speed,
+    onShoulder: Math.abs(player.x) > ROAD_HALF,
+    active: state !== 'paused',
+  });
   renderer.render(scene, camera);
 }
 

@@ -14,7 +14,13 @@ const STEER_GAIN = 0.3; // lateral m/s per m/s of speed...
 const STEER_MAX = 7; // ...capped, so steering stays calm at high speed
 const STEER_SMOOTH = 6; // 1/s, how fast lateral speed follows the keys
 
-/** Readable state: camera, HUD and (later) audio only read it. */
+// Fake 5-speed gearbox, only for the engine sound: rpm climbs through each band, drops on upshift.
+const GEAR_TOP = [12, 21, 29, 36, TOP]; // m/s where each gear tops out
+const IDLE_RPM = 850;
+const SHIFT_RPM = 1900; // where a fresh gear starts
+const RED_RPM = 5600;
+
+/** Readable state: camera, HUD and audio only read it. */
 export const player = {
   s: 0,
   x: laneX(2),
@@ -26,6 +32,8 @@ export const player = {
   throttle: 0,
   brake: 0,
   steer: 0,
+  gear: 1,
+  rpm: IDLE_RPM,
 };
 
 export function updatePlayer(c: Controls, dt: number) {
@@ -54,4 +62,16 @@ export function updatePlayer(c: Controls, dt: number) {
   }
 
   p.s += p.speed * dt;
+
+  let g = 0;
+  while (g < GEAR_TOP.length - 1 && p.speed > GEAR_TOP[g]) g++;
+  const lo = g === 0 ? 0 : GEAR_TOP[g - 1];
+  const frac = Math.min(1, (p.speed - lo) / (GEAR_TOP[g] - lo));
+  const base = g === 0 ? IDLE_RPM : SHIFT_RPM;
+  const rpmTarget = base + frac * (RED_RPM - base) + (g === 0 ? c.throttle * 600 : 0);
+  p.rpm += (rpmTarget - p.rpm) * Math.min(1, 10 * dt);
+  p.gear = g + 1;
 }
+
+/** Engine rpm for a parked car being revved (menu: W depth before setting off). */
+export const revRpm = (throttle: number) => IDLE_RPM + throttle * 2600;
