@@ -112,6 +112,17 @@ function buildSom(panel: HTMLElement, opts: MenuOptions) {
     opts.onAudio();
   };
   showMute();
+
+  // Comfort lives here too: the panel is "how the trip feels", sound and motion.
+  const calm = el('button', 'mute', panel, 'Reduzir movimento');
+  calm.type = 'button';
+  const showCalm = () => calm.setAttribute('aria-pressed', String(settings.calm));
+  calm.onclick = () => {
+    settings.calm = !settings.calm;
+    save();
+    showCalm();
+  };
+  showCalm();
   const hint = el('p', 'hint', panel);
   // Browsers keep audio off until a click or key; an analog board sends no keys, so say so.
   return {

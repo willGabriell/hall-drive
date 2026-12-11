@@ -13,6 +13,8 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Curva empurra o carro para fora (curvatura × velocidade²): segurar a faixa pede um aperto parcial do A/D, proporcional à curva e à velocidade. Na curva mais fechada da floresta a 130 km/h, cerca de um quarto do curso da tecla.
 - Mobiliário da estrada: postes com refletor âmbar a cada 18 m dos dois lados (referência de velocidade) e placas chevron do lado de fora das curvas, apontando para onde a estrada vira.
 - Linhas de vento nas bordas da tela a partir de ~55 km/h, mais fortes e rápidas com a velocidade (canvas 2D por cima, quase sem custo); somem no menu, na pausa e com Reduzir movimento.
+- Câmera viva: olha para dentro da curva que vem, inclina com a curva e com o volante; tremida da batida suave (senos sobre um trauma ao quadrado) em vez de ruído aleatório por frame, igual a 30 e 144 fps.
+- "Reduzir movimento" na aba Som: desliga linhas de vento, inclinação, olhar na curva e tremida. Começa ligado se o sistema pede menos movimento.
 
 ## [0.1.0] - 2026-12-11
 

@@ -10,6 +10,8 @@ export interface Settings {
   sfx: number;
   music: number;
   muted: boolean;
+  /** reduce motion: no wind streaks, camera roll or shake */
+  calm: boolean;
 }
 
 const KEY = 'hall-drive:settings';
@@ -23,6 +25,7 @@ const DEFAULTS: Settings = {
   sfx: 0.8,
   music: 0.6,
   muted: false,
+  calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
 };
 
 function load(): Settings {

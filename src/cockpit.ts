@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { place } from './road';
+import { curveAt } from './track';
 
 const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -47,22 +48,51 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   wheel.rotation.order = 'XZY';
   car.add(wheel);
 
+  let yaw = 0; // glance into the bend
+  let roll = 0; // body roll / lean with the wheel
+  let t = 0; // shake clock
+
   return {
     setColor(hex: number) {
       body.color.setHex(hex);
     },
-    /** shake: 0..1 from collisions. look: 0 = road ahead, 1 = glancing down at the center console. */
-    update(s: number, x: number, speed: number, lateralVel: number, steer: number, shake: number, look: number) {
-      camera.rotation.set(-0.17 * look, -0.26 * look, 0);
+    /**
+     * shake: 0..1 trauma from collisions. look: 0 = road ahead, 1 = glancing down at the center
+     * console. calm: reduce motion (no lean, glance or shake).
+     */
+    update(
+      s: number,
+      x: number,
+      speed: number,
+      lateralVel: number,
+      steer: number,
+      shake: number,
+      look: number,
+      calm: boolean,
+      dt: number,
+    ) {
+      const m = calm ? 0 : 1;
+      const k = Math.min(1, speed / 25);
+      const ease = 1 - Math.exp(-3 * dt); // same feel at 30 and 144 fps
+      // Eyes go to where the road is going; body leans out of the bend and with the wheel.
+      yaw += (-curveAt(s + 35) * 22 * k * m - yaw) * ease;
+      roll += ((curveAt(s) * speed * speed * 0.006 + steer * 0.015 * k) * m - roll) * ease;
+      t += dt;
+      const trauma = shake * shake * m; // squared: light bumps barely move, big ones punch
+      const drive = 1 - look;
+      camera.rotation.set(
+        -0.17 * look + trauma * 0.015 * Math.sin(t * 41),
+        -0.26 * look + yaw * drive,
+        roll * drive + trauma * 0.03 * Math.sin(t * 29 + 2),
+      );
       place(car, s, x);
       car.rotation.y -= Math.atan2(lateralVel, Math.max(speed, 1)); // on top of the road's heading: look where we're drifting
       wheel.rotation.z = -steer * 1.6;
 
-      // Road texture under the tyres: tiny bumps scaled by speed.
-      const k = Math.min(1, speed / 30);
-      const jolt = () => (Math.random() - 0.5) * shake * 0.08;
-      camera.position.x = EYE_X + jolt();
-      camera.position.y = EYE_Y + (Math.sin(s * 0.9) * 0.006 + Math.sin(s * 2.3) * 0.003) * k + jolt();
+      // Road texture under the tyres: tiny bumps scaled by speed (k).
+      // Summed sines, not per-frame random: a shake, not static.
+      camera.position.x = EYE_X + trauma * 0.05 * Math.sin(t * 37);
+      camera.position.y = EYE_Y + (Math.sin(s * 0.9) * 0.006 + Math.sin(s * 2.3) * 0.003) * k + trauma * 0.05 * Math.sin(t * 53 + 1);
 
       const fov = FOV + FOV_BOOST * Math.min(1, speed / 40);
       if (Math.abs(camera.fov - fov) > 0.01) {
