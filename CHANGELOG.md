@@ -19,3 +19,4 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Render interpolado entre passos da simulação (suave em monitores de 144 Hz).
 - Cockpit low poly em 1ª pessoa: capô, painel, colunas, teto e volante que gira conforme a profundidade do esterço.
 - Câmera: FOV aumenta com a velocidade, leve trepidação da estrada, olha na direção do deslocamento lateral.
+- Tráfego: carros low poly nas 3 faixas, faixa da esquerda mais rápida, seguem o veículo da frente (IDM) sem colidir entre si, luz de freio acende ao frear. Densidade em veículos/km; aparecem e somem escondidos no fog ou atrás da câmera.

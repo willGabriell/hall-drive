@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createRoad } from './road';
 import { createCockpit } from './cockpit';
+import { createTraffic } from './traffic';
 import { updateHud } from './hud';
 import { read } from './input';
 import { player, updatePlayer } from './player';
@@ -28,6 +29,7 @@ scene.add(sun);
 
 const road = createRoad(scene, GROUND);
 const cockpit = createCockpit(scene, camera, CAR_BODY);
+const traffic = createTraffic(scene);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -42,6 +44,7 @@ let last = performance.now();
 
 function update(dt: number) {
   updatePlayer(read(), dt);
+  traffic.update(dt);
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -51,6 +54,7 @@ function render(alpha: number) {
   const s = lerp(player.ps, player.s, alpha);
   const x = lerp(player.px, player.x, alpha);
   road.update(s);
+  traffic.render(alpha);
   cockpit.update(s, x, player.speed, player.lateralVel, player.steer);
   updateHud();
   renderer.render(scene, camera);
