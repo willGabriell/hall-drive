@@ -27,3 +27,4 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Mapas viram dados (`src/maps/`): paleta, luz, céu e cenário; o motor só lê.
 - Cenário com InstancedMesh em tiles reciclados (poucas draw calls para centenas de árvores).
 - PRODUCT.md (público, propósito e restrições) e plano do menu inicial no PLAN.md.
+- Escolhas do jogador salvas no navegador (`settings.ts`): mapa, carro, cor, densidade do trânsito e volumes; valores inválidos voltam ao padrão.

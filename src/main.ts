@@ -7,6 +7,7 @@ import { forest } from './maps/forest';
 import { createHud } from './hud';
 import { pressed, read } from './input';
 import { player, updatePlayer } from './player';
+import { save, settings } from './settings';
 
 const map = forest; // ponytail: one map for v0, a picker comes with hills
 
@@ -22,16 +23,23 @@ const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 1
 const sky = createSky(scene, map);
 const road = createRoad(scene, map);
 const scenery = createScenery(scene, map);
-const cockpit = createCockpit(scene, camera, map.carBody);
+const cockpit = createCockpit(scene, camera, settings.color);
 const traffic = createTraffic(scene);
 
 let paused = false;
 const togglePause = () => (paused = !paused);
 addEventListener('blur', () => (paused = true)); // cozy: tabbing away never costs anything
 
-const DENSITY = 20; // vehicles/km
-traffic.setDensity(DENSITY);
-const hud = createHud({ density: DENSITY, onDensity: traffic.setDensity, onPause: togglePause });
+traffic.setDensity(settings.density);
+const hud = createHud({
+  density: settings.density,
+  onDensity(perKm) {
+    traffic.setDensity(perKm);
+    settings.density = perKm;
+    save();
+  },
+  onPause: togglePause,
+});
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
