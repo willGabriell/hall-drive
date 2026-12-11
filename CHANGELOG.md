@@ -7,29 +7,48 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 
 ## [Não lançado]
 
+## [0.2.0] - 2026-12-11
+
+Polimento inspirado no estudo do Quickdrive: estrada com curvas e relevo, cockpit e céu
+mais vivos, tráfego que se comporta como gente, áudio que acompanha a viagem e um jogo
+que se mantém leve em viagens longas e máquinas fracas.
+
 ### Adicionado
-- Estrada com curvas e relevo (`track.ts`): retas e curvas suaves geradas sem fim (entrada e saída em ~90 m, sem tranco), com viés de voltar ao rumo inicial para o pôr do sol ficar quase sempre à frente; subidas e descidas por senoides lentas. Começa com 400 m de reta onde o carro estaciona. Cada mapa define o próprio traçado (curva máxima, tamanho de retas e curvas, altura dos morros, quanto o chão sobe ao se afastar da pista).
-- Estrada, chão, árvores, tráfego e o próprio carro seguem o traçado: posição, rumo e inclinação. O chão virou faixas largas por chunk, com um leve vale ao redor da pista.
-- Curva empurra o carro para fora (curvatura × velocidade²): segurar a faixa pede um aperto parcial do A/D, proporcional à curva e à velocidade. Na curva mais fechada da floresta a 130 km/h, cerca de um quarto do curso da tecla.
-- Mobiliário da estrada: postes com refletor âmbar a cada 18 m dos dois lados (referência de velocidade) e placas chevron do lado de fora das curvas, apontando para onde a estrada vira.
-- Linhas de vento nas bordas da tela a partir de ~55 km/h, mais fortes e rápidas com a velocidade (canvas 2D por cima, quase sem custo); somem no menu, na pausa e com Reduzir movimento.
-- Câmera viva: olha para dentro da curva que vem, inclina com a curva e com o volante; tremida da batida suave (senos sobre um trauma ao quadrado) em vez de ruído aleatório por frame, igual a 30 e 144 fps.
-- "Reduzir movimento" na aba Som: desliga linhas de vento, inclinação, olhar na curva e tremida. Começa ligado se o sistema pede menos movimento.
-- Tráfego variado: sedã, perua, van e picape (além do caminhão), cada um com sombra de contato no asfalto. Cada veículo agora é uma malha só com cores por vértice: de 296 para 117 draw calls com densidade 60.
-- Cockpit com mãos no volante (seguem o giro em parte, como mãos deslizando no aro), antebraços em diagonal, relógios de velocidade e rotação com ponteiro, e uma faixa da cor do carro no painel.
-- Retrovisor funcionando: câmera traseira em textura 256×64, espelhada, renderizada a cada 2 frames (≤ 0,24 ms). O tráfego de trás agora surge e some a mais de 170 m, fora do alcance do espelho.
-- Céu em camadas pintadas: halo em dois anéis ao redor do sol, nuvens em faixas longas e três cristas de morros distantes cuja cor desbota rumo ao horizonte. Névoa da floresta mais distante (90–470 m) para o fundo aparecer entre as árvores.
-- Rádio em camadas que acompanham a viagem: parado ou devagar só teclado, baixo e chiado; a batida entra acima de ~60 km/h e a melodia em velocidade de cruzeiro (~100 km/h). As trocas acontecem só no início do compasso, com histerese para não piscar.
-- Cada veículo tem seu próprio tom de passagem; pior caso medido offline (motor no máximo, caminhão passando, batida, volume 100%) em −2,4 dBFS.
-- Trânsito em ondas: a estrada alterna trechos calmos e pelotões a cada 1,5 km (dente de serra com descanso); a densidade escolhida vira a média.
-- Carros trocam de faixa: presos atrás de alguém mais lento por 3 s, ligam a seta por 1,6 s, conferem a brecha (inclusive você) e passam em 2 s, virando o nariz; voltam para a direita quando a pista está livre. Caminhões ficam nas faixas da direita. 12 min simulados sem nenhuma sobreposição (folga mínima 11,6 m).
-- Card de destino mostra como a estrada se comporta: uma linha de clima e dois medidores de 3 traços (Curvas, Relevo).
-- HUD de leitura rápida: velocímetro maior e em itálico (44–64 px), rótulo km/h e botão de pausa em 18 px, e um chip discreto com o nome do mapa e os km rodados. Chips do HUD quase opacos para o texto secundário passar de 4,5:1 mesmo sobre o asfalto. Textos pequenos do menu sobem para 13–15 px.
-- Origem flutuante: a cada 2 km o mundo é deslocado de volta para perto de (0, 0), evitando o tremido de precisão de float em viagens longas. Testado por 8 km: estrada e árvores continuam ao lado do carro depois de cada deslocamento.
-- Qualidade automática: dirigindo, a cada ~3 s o jogo mede o p95 do tempo de frame; acima de 22 ms (~45 fps) desce um degrau: resolução 75%, sem retrovisor, sem riscos de vento, resolução 50%. Só desce, nunca sobe.
+
+#### Estrada e mapa
+- Estrada com curvas e relevo (`track.ts`): retas e curvas suaves geradas sem fim (entrada e saída em ~90 m), com viés de voltar ao rumo inicial para o pôr do sol ficar quase sempre à frente; subidas e descidas por senoides lentas. Começa com 400 m de reta. Cada mapa define o próprio traçado.
+- Estrada, chão, árvores, tráfego e o carro seguem o traçado (posição, rumo e inclinação); o chão virou faixas largas com um leve vale ao redor da pista.
+- Mobiliário da estrada: postes com refletor âmbar a cada 18 m (referência de velocidade) e placas chevron do lado de fora das curvas.
+- Céu em camadas pintadas: halo ao redor do sol, nuvens em faixas longas e três cristas de morros que desbotam rumo ao horizonte. Névoa da floresta mais distante (90–470 m).
+- Card de destino com uma linha de clima e medidores de Curvas e Relevo.
+
+#### Direção e câmera
+- Curva empurra o carro para fora (curvatura × velocidade²): segurar a faixa pede um aperto parcial do A/D.
+- Câmera viva: olha para dentro da curva que vem, inclina com a curva e o volante; tremida da batida suave e igual a 30 e 144 fps.
+- Linhas de vento nas bordas da tela a partir de ~55 km/h.
+- "Reduzir movimento" na aba Som desliga vento, inclinação, olhar na curva e tremida; começa ligado se o sistema pede menos movimento.
+- Cockpit com mãos no volante, antebraços, relógios de velocidade e rotação e faixa da cor do carro no painel.
+- Retrovisor funcionando (câmera traseira a cada 2 frames, ≤ 0,24 ms); o tráfego de trás surge e some fora do alcance do espelho.
+
+#### Tráfego
+- Sedã, perua, van e picape além do caminhão, com sombra de contato; uma malha por veículo (296 → 117 draw calls com densidade 60).
+- Trânsito em ondas: trechos calmos e pelotões a cada 1,5 km; a densidade escolhida vira a média.
+- Troca de faixa com seta: presos atrás de alguém mais lento, sinalizam, conferem a brecha (inclusive você) e passam; voltam para a direita quando livre. 12 min simulados sem sobreposição.
+
+#### Áudio
+- Rádio em camadas: parado só teclado, baixo e chiado; a batida entra acima de ~60 km/h e a melodia em cruzeiro (~100 km/h), trocando no início do compasso.
+- Tom de passagem próprio por veículo; pior caso medido em −2,4 dBFS.
+
+#### Interface
+- HUD de leitura rápida: velocímetro maior em itálico, km/h e Pausa em 18 px, chip com nome do mapa e km rodados; contraste acima de 4,5:1 sobre o asfalto. Textos pequenos do menu maiores (13–15 px).
+
+#### Desempenho
+- Origem flutuante: a cada 2 km o mundo volta para perto de (0, 0), sem tremido de precisão em viagens longas.
+- Qualidade automática: com p95 do frame acima de 22 ms, desce um degrau (resolução 75%, sem retrovisor, sem vento, resolução 50%). Só desce.
+- `?debug` expõe renderer, cena, jogador, tráfego e mundo para medições.
 
 ### Corrigido
-- Sliders de volume agora aplicam o ganho ao quadrado: antes, quase toda a mudança audível ficava no quinto inferior do curso.
+- Sliders de volume aplicam o ganho ao quadrado; antes, quase toda a mudança audível ficava no começo do curso.
 
 ## [0.1.0] - 2026-12-11
 
@@ -71,5 +90,6 @@ Primeira versão jogável: um mapa, tráfego, menu inicial e áudio, tudo no nav
 - Rádio lo-fi gerativo: Fmaj7–Em7–Dm9–Cmaj9 a 76 BPM com teclado, baixo, batida com swing, melodia aleatória e chiado de vinil.
 - O som liga no primeiro clique ou tecla; a aba Som avisa enquanto o navegador não liberou.
 
-[Não lançado]: https://github.com/willGabriell/hall-drive/compare/v0.1.0...HEAD
+[Não lançado]: https://github.com/willGabriell/hall-drive/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/willGabriell/hall-drive/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/willGabriell/hall-drive/releases/tag/v0.1.0
