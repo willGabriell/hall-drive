@@ -40,3 +40,13 @@ export function read(): Controls {
     steer: max('KeyD', 'ArrowRight') - max('KeyA', 'ArrowLeft'),
   };
 }
+
+/** True once per press. Polls depth because analog boards stop sending key events. */
+const held = new Set<string>();
+export function pressed(code: string) {
+  const down = analog.depth(code) > 0.5;
+  const edge = down && !held.has(code);
+  if (down) held.add(code);
+  else held.delete(code);
+  return edge;
+}

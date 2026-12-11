@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { createRoad } from './road';
 import { createCockpit } from './cockpit';
 import { createTraffic } from './traffic';
-import { updateHud } from './hud';
-import { read } from './input';
+import { createHud } from './hud';
+import { pressed, read } from './input';
 import { player, updatePlayer } from './player';
 
 // ponytail: palette lives here until maps/forest.ts exists (commit 9)
@@ -30,6 +30,14 @@ scene.add(sun);
 const road = createRoad(scene, GROUND);
 const cockpit = createCockpit(scene, camera, CAR_BODY);
 const traffic = createTraffic(scene);
+
+let paused = false;
+const togglePause = () => (paused = !paused);
+addEventListener('blur', () => (paused = true)); // cozy: tabbing away never costs anything
+
+const DENSITY = 20; // vehicles/km
+traffic.setDensity(DENSITY);
+const hud = createHud({ density: DENSITY, onDensity: traffic.setDensity, onPause: togglePause });
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -60,13 +68,15 @@ function render(alpha: number) {
   road.update(s);
   traffic.render(alpha);
   cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake);
-  updateHud();
+  hud.update(player.speed, player.throttle, paused);
   renderer.render(scene, camera);
 }
 
 function frame(now: number) {
   acc += Math.min((now - last) / 1000, 0.25); // clamp: tab switch won't spiral
   last = now;
+  if (pressed('KeyP')) togglePause();
+  if (paused) acc = 0;
   while (acc >= STEP) {
     update(STEP);
     acc -= STEP;

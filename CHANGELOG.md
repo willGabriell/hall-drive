@@ -22,3 +22,4 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Tráfego: carros low poly nas 3 faixas, faixa da esquerda mais rápida, seguem o veículo da frente (IDM) sem colidir entre si, luz de freio acende ao frear. Densidade em veículos/km; aparecem e somem escondidos no fog ou atrás da câmera.
 - Caminhões (12 m, 60–80 km/h) só nas faixas da direita, 1 a cada 5 veículos; cores variadas.
 - Colisão com o tráfego (caixas em road-space): batida de frente/traseira separa os carros e tira velocidade, raspada lateral empurra pro lado; tremida de câmera proporcional ao impacto. Sem game over.
+- HUD jogável: velocímetro em km/h, slider de densidade do trânsito (0–60 veículos/km), pausa (tecla P ou botão; pausa sozinho ao trocar de janela) e cartão inicial com os controles.
