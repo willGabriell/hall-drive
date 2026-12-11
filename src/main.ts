@@ -102,6 +102,7 @@ function update(dt: number) {
   updatePlayer(state === 'driving' ? read() : IDLE, dt);
   traffic.update(dt);
   const impact = traffic.collide();
+  carSounds.bump(impact);
   shake = Math.max(shake * Math.exp(-5 * dt), Math.min(1, impact / 8));
 }
 
@@ -127,6 +128,7 @@ function render(alpha: number, frameDt: number) {
     speed: player.speed,
     onShoulder: Math.abs(player.x) > ROAD_HALF,
     active: state !== 'paused',
+    nearby: traffic.nearest(),
   });
   renderer.render(scene, camera);
 }

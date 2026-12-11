@@ -251,6 +251,18 @@ export function createTraffic(scene: THREE.Scene) {
      * Player vs traffic, axis-aligned boxes in road-space. No game over: a bump costs speed.
      * Returns the impact speed (m/s) so the camera can shake.
      */
+    /** Closest vehicle to the player, for the pass-by sound. dx > 0: it's on the right. */
+    nearest() {
+      let best: { dist: number; dx: number; truck: boolean; rel: number } | null = null;
+      for (const v of pool) {
+        if (!v.active) continue;
+        const dx = laneX(v.lane) - player.x;
+        const dist = Math.hypot(v.s - player.s, dx);
+        if (!best || dist < best.dist) best = { dist, dx, truck: v.kind === TRUCK, rel: Math.abs(v.speed - player.speed) };
+      }
+      return best;
+    },
+
     collide(): number {
       let impact = 0;
       for (const v of pool) {

@@ -1,5 +1,12 @@
 import { type Audio, noise, SMOOTH } from './audio';
 
+export interface Nearby {
+  dist: number; // m
+  dx: number; // m, + = right of the player
+  truck: boolean;
+  rel: number; // m/s, speed difference
+}
+
 export interface CarSoundInput {
   rpm: number;
   throttle: number; // 0..1
@@ -7,11 +14,14 @@ export interface CarSoundInput {
   onShoulder: boolean;
   /** false while paused: the world is frozen, so is its sound */
   active: boolean;
+  nearby: Nearby | null;
 }
 
 /** Engine, wind, tyres and gravel, all driven by the player's readable state. */
 export function createCarSounds(audio: Audio) {
   let set: ((i: CarSoundInput) => void) | null = null;
+  let thud: ((k: number) => void) | null = null;
+  let lastThud = -1;
 
   audio.ready(({ ctx, sfx }) => {
     const g = (gain = 0) => new GainNode(ctx, { gain });
@@ -37,6 +47,31 @@ export function createCarSounds(audio: Audio) {
     const gravel = g();
     src.connect(new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 2800, Q: 0.8 })).connect(gravel).connect(sfx);
 
+    // Pass-by: the nearest vehicle as a panned whoosh. Trucks are lower and louder.
+    const passFilter = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 500, Q: 0.7 });
+    const pass = g();
+    const pan = new StereoPannerNode(ctx);
+    src.connect(passFilter).connect(pass).connect(pan).connect(sfx);
+
+    // Bump: a short low noise burst plus a falling sine, scaled by impact.
+    const burst = new AudioBuffer({ length: Math.floor(ctx.sampleRate * 0.3), sampleRate: ctx.sampleRate });
+    const bd = burst.getChannelData(0);
+    for (let i = 0; i < bd.length; i++) bd[i] = (Math.random() * 2 - 1) * (1 - i / bd.length);
+    thud = (k) => {
+      const t = ctx.currentTime;
+      const env = new GainNode(ctx, { gain: 0.7 * k });
+      env.gain.setTargetAtTime(0, t + 0.02, 0.07);
+      env.connect(sfx);
+      const hit = new AudioBufferSourceNode(ctx, { buffer: burst });
+      hit.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 450 })).connect(env);
+      hit.start(t);
+      const knock = new OscillatorNode(ctx, { type: 'sine', frequency: 95 });
+      knock.frequency.exponentialRampToValueAtTime(45, t + 0.25);
+      knock.connect(env);
+      knock.start(t);
+      knock.stop(t + 0.4);
+    };
+
     set = (i) => {
       const t = ctx.currentTime;
       const on = i.active ? 1 : 0;
@@ -50,12 +85,28 @@ export function createCarSounds(audio: Audio) {
       wind.gain.setTargetAtTime(on * 0.32 * k * k, t, 0.15);
       road.gain.setTargetAtTime(on * 0.28 * k, t, 0.1);
       gravel.gain.setTargetAtTime(on * (i.onShoulder ? 0.16 * Math.min(1, i.speed / 8) : 0), t, 0.05);
+
+      const n = i.nearby;
+      const near = n ? Math.max(0, 1 - n.dist / 30) ** 2 : 0;
+      const loud = n ? Math.min(1, (n.rel + 6) / 22) * (n.truck ? 1.1 : 0.65) : 0;
+      pass.gain.setTargetAtTime(on * near * loud, t, 0.06);
+      if (n) {
+        passFilter.frequency.setTargetAtTime(n.truck ? 260 : 520, t, 0.1);
+        pan.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, n.dx / 6)), t, 0.06);
+      }
     };
   });
 
   return {
     update(i: CarSoundInput) {
       set?.(i);
+    },
+    /** impact: m/s of closing speed in a bump */
+    bump(impact: number) {
+      const now = performance.now();
+      if (!thud || impact < 0.5 || now - lastThud < 250) return; // scraping along a car: not a drum roll
+      lastThud = now;
+      thud(Math.min(1, impact / 10));
     },
   };
 }
