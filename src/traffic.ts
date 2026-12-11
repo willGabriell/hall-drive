@@ -333,9 +333,20 @@ export function createTraffic(scene: THREE.Scene) {
     } else if (active.length < wanted) spawnOncoming(oncoming.find((v) => !v.active)!, player.s + HIDDEN_AHEAD, player.s + AHEAD); // they come from ahead
     for (let l = 0; l < ONCOMING; l++) {
       const list = active.filter((v) => v.lane === l).sort((a, b) => a.s - b.s); // leader = next lower s
+      const pIn = Math.abs(player.x - oncomingX(l)) < (LANE_W + CAR_WID) / 2 - 0.4; // overtaking in this lane
       list.forEach((v, i) => {
         const lead = list[i - 1];
-        const a = lead ? idm(v.speed, v.target, v.s - lead.s - (lead.kind.len + v.kind.len) / 2, v.speed - lead.speed) : idm(v.speed, v.target, 1e9, 0);
+        let gap = lead ? v.s - lead.s - (lead.kind.len + v.kind.len) / 2 : Infinity;
+        let dv = lead ? v.speed - lead.speed : 0;
+        if (pIn && player.s < v.s) {
+          // The player coming at it: an obstacle closing at both speeds, so it brakes early and hard.
+          const pg = v.s - player.s - (CAR_LEN + v.kind.len) / 2;
+          if (pg < gap) {
+            gap = pg;
+            dv = v.speed + player.speed;
+          }
+        }
+        const a = gap === Infinity ? idm(v.speed, v.target, 1e9, 0) : idm(v.speed, v.target, gap, dv);
         v.ps = v.s;
         v.px = v.x;
         v.speed = Math.max(0, v.speed + a * dt);
@@ -562,6 +573,26 @@ export function createTraffic(scene: THREE.Scene) {
           player.x -= Math.sign(dx) * overX;
           player.lateralVel = -Math.sign(dx) * 2;
           player.speed *= 0.97;
+        }
+      }
+      for (const v of oncoming) {
+        if (!v.active) continue;
+        const ds = v.s - player.s;
+        const dx = v.x - player.x;
+        const overS = (v.kind.len + CAR_LEN) / 2 - Math.abs(ds);
+        const overX = (v.kind.wid + CAR_WID) / 2 - Math.abs(dx);
+        if (overS <= 0 || overX <= 0) continue;
+        if (overS < overX) {
+          // Head-on: both stop dead. Still no game over, just a hard lesson in speed.
+          impact = Math.max(impact, player.speed + v.speed);
+          player.s -= Math.sign(ds) * overS;
+          player.speed = 0;
+          v.speed = 0;
+        } else {
+          impact = Math.max(impact, Math.abs(player.lateralVel));
+          player.x -= Math.sign(dx) * overX;
+          player.lateralVel = -Math.sign(dx) * 2;
+          player.speed *= 0.9;
         }
       }
       return impact;

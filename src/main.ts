@@ -12,7 +12,7 @@ import { createRadio } from './music';
 import { createSpeedLines } from './speedlines';
 import { analog, pressed, read } from './input';
 import { CAR_WID, player, requestShift, revRpm, SHIFT_REACH, updatePlayer } from './player';
-import { ROAD_HALF, SHOULDER } from './road';
+import { ROAD_HALF, SHOULDER, onShoulder } from './road';
 import { save, settings } from './settings';
 import { createQuality } from './quality';
 
@@ -148,7 +148,7 @@ function render(alpha: number, frameDt: number) {
     rpm: state === 'menu' ? revRpm(rev) : player.rpm,
     throttle: rev,
     speed: player.speed,
-    onShoulder: Math.abs(player.x) > ROAD_HALF,
+    onShoulder: onShoulder(player.x),
     active: state !== 'paused',
     nearby: traffic.nearest(),
   });

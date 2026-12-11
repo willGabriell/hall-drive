@@ -1,5 +1,5 @@
 import type { Controls } from './input';
-import { ROAD_HALF, SHOULDER, laneX } from './road';
+import { ROAD_HALF, ROAD_LEFT, SHOULDER, laneX, onShoulder } from './road';
 import { curveAt, gripNow } from './track';
 
 export const CAR_LEN = 4.3;
@@ -121,7 +121,7 @@ export function updatePlayer(c: Controls, dt: number, auto = true) {
   let a = limiter ? 0 : c.throttle * drive * ENGINE * RATIO[g] * torque(p.rpm / RED_RPM);
   a -= c.brake * BRAKE + DRAG * v * v;
   if (c.throttle < 0.05) a -= COAST;
-  if (Math.abs(p.x) > ROAD_HALF) a -= SHOULDER_DRAG * Math.min(1, v / 5);
+  if (onShoulder(p.x)) a -= SHOULDER_DRAG * Math.min(1, v / 5);
   p.speed = Math.max(0, v + a * dt);
 
   // Key depth sets lateral speed: half press = gentle drift, full press = lane change.
@@ -130,9 +130,9 @@ export function updatePlayer(c: Controls, dt: number, auto = true) {
   p.lateralVel += (target - p.lateralVel) * Math.min(1, STEER_SMOOTH * grip * dt);
   p.x += p.lateralVel * dt;
 
-  // Right: the shoulder's outer edge. Left: wheels may touch the double yellow, never cross it.
+  // The outer edge of either shoulder: overtaking across the yellow line is allowed.
   const right = ROAD_HALF + SHOULDER - CAR_WID / 2;
-  const left = -ROAD_HALF + CAR_WID / 2 - 0.3;
+  const left = -ROAD_LEFT - SHOULDER + CAR_WID / 2;
   if (p.x > right || p.x < left) {
     p.x = p.x > right ? right : left;
     p.lateralVel = 0;

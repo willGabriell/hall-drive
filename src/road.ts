@@ -22,6 +22,8 @@ const MEDIAN = 0.6; // between our left lane edge and theirs: the double yellow 
 export const ROAD_LEFT = ROAD_HALF + MEDIAN + ONCOMING * LANE_W;
 /** Center x of oncoming lane i (0 = next to the yellow line). */
 export const oncomingX = (i: number) => -ROAD_HALF - MEDIAN - LANE_W / 2 - i * LANE_W;
+/** Off the asphalt, on either shoulder. */
+export const onShoulder = (x: number) => x > ROAD_HALF || x < -ROAD_LEFT;
 /** Distance from the road as if it were symmetric: the left side measures from its own edge. */
 export const away = (x: number) => (x < 0 ? -x - (ROAD_LEFT - ROAD_HALF) : x);
 
