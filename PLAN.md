@@ -246,6 +246,13 @@ apontaram entram junto.
 | F2 | Origem flutuante: recentralizar o mundo a cada ~2 km (hoje a posição cresce sem limite e float32 começa a tremer depois de dezenas de km) | dirigir 1 h sem tremedeira |
 | F3 | Qualidade automática: reduz pixel ratio e desliga retrovisor/linhas se o p95 passar do orçamento | roda bem em notebook fraco |
 
+**Medição F1 (2026-12-11, `?debug`):** 1280×720, dpr 1, densidade 60, Radeon RX 7600:
+render 0,66 ms médio, p95 0,9 ms (com `gl.finish`), **296 draw calls**, 37 mil triângulos. O
+gargalo provável em máquina fraca é draw call (cada carro do trânsito são ~5 meshes), não
+triângulo. Alvo: < 150 calls com densidade 60.
+
+**E1 (gamepad) adiado** a pedido do autor.
+
 ## Ordem sugerida
 
 A → B → D1 (rápido) → C → E → F2/F3, medindo com F1 antes da fase B (o retrovisor é o item
