@@ -46,6 +46,8 @@ interface Kind {
   /** cruise speed range, m/s */
   vMin: number;
   vMax: number;
+  /** lanes it may drive in (0 = leftmost) */
+  lanes: number[];
   build(color: number): { group: THREE.Group; tails: THREE.Mesh[] };
 }
 
@@ -54,6 +56,7 @@ const CAR: Kind = {
   wid: 1.8,
   vMin: 22, // ~80 km/h
   vMax: 30, // ~110 km/h
+  lanes: [0, 1, 2],
   build(color) {
     const { len, wid } = CAR;
     const g = new THREE.Group();
@@ -67,7 +70,31 @@ const CAR: Kind = {
   },
 };
 
+const TRUCK: Kind = {
+  len: 12,
+  wid: 2.5,
+  vMin: 17, // ~60 km/h
+  vMax: 22, // ~80 km/h
+  lanes: [1, 2], // trucks keep right
+  build(color) {
+    const { len, wid } = TRUCK;
+    const g = new THREE.Group();
+    const cabZ = -len / 2 + 1.3;
+    const trailerLen = len - 3;
+    g.add(
+      boxAt(wid, 2.2, 2.4, mat(color), 0, 1.55, cabZ), // cab
+      boxAt(wid * 0.9, 0.9, 0.05, mat(GLASS), 0, 2.05, cabZ - 1.21), // windshield
+      boxAt(wid, 2.9, trailerLen, mat(TRAILER), 0, 2.1, len / 2 - trailerLen / 2), // trailer
+      boxAt(wid * 0.9, 0.3, len - 0.4, mat(TYRE), 0, 0.6, 0), // chassis
+    );
+    wheels(g, wid, [cabZ, len / 2 - 3.2, len / 2 - 1.8]);
+    return { group: g, tails: tailLights(g, wid, len, 0.9) };
+  },
+};
+
 const PALETTE = [0xe07a5f, 0xf2cc8f, 0x81b29a, 0x3d405b, 0xf4f1de, 0x6d9dc5, 0xb56576];
+const TRAILER = 0xefe6d8;
+const TRUCK_EVERY = 5; // 1 in 5 vehicles is a truck
 
 // ---- simulation ---------------------------------------------------------
 
@@ -107,8 +134,8 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 export function createTraffic(scene: THREE.Scene) {
   const pool: Vehicle[] = Array.from({ length: POOL }, (_, i) => {
-    const kind = CAR;
-    const { group, tails } = kind.build(PALETTE[i % PALETTE.length]);
+    const kind = i % TRUCK_EVERY === TRUCK_EVERY - 1 ? TRUCK : CAR;
+    const { group, tails } = kind.build(PALETTE[(i * 3) % PALETTE.length]); // *3: trucks don't all share a color
     group.visible = false;
     scene.add(group);
     return { kind, group, tails, active: false, lane: 0, s: 0, ps: 0, speed: 0, target: 0, braking: false };
@@ -146,7 +173,7 @@ export function createTraffic(scene: THREE.Scene) {
 
   function spawn(v: Vehicle, sMin: number, sMax: number) {
     for (let tries = 0; tries < 4; tries++) {
-      const lane = Math.floor(Math.random() * LANES);
+      const lane = v.kind.lanes[Math.floor(Math.random() * v.kind.lanes.length)];
       const s = rand(sMin, sMax);
       const target = rand(v.kind.vMin, v.kind.vMax) + (LANES - 1 - lane) * 2; // left lane is faster
       const speed = entrySpeed(lane, s, v.kind.len, target);
