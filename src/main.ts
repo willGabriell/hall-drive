@@ -8,6 +8,7 @@ import { createMenu } from './menu';
 import './style.css';
 import { createAudio } from './audio';
 import { createCarSounds } from './sounds';
+import { createRadio } from './music';
 import { analog, pressed, read } from './input';
 import { CAR_WID, player, revRpm, updatePlayer } from './player';
 import { ROAD_HALF, SHOULDER } from './road';
@@ -64,6 +65,7 @@ function setDensity(perKm: number) {
 
 const audio = createAudio();
 const carSounds = createCarSounds(audio);
+createRadio(audio);
 
 const menu = createMenu({
   onGo: drive,

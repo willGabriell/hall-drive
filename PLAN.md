@@ -23,6 +23,11 @@ src/
   scenery.ts    céu em gradiente + props instanciados ao lado da estrada
   world.ts      tudo que pertence a um mapa num grupo: trocar mapa = dispose + create
   settings.ts   escolhas do jogador no localStorage
+  menu.ts       central multimídia (menu inicial + pausa)
+  cars.ts       modelos e pinturas do carro
+  audio.ts      contexto WebAudio, buses, volumes, sons de interface
+  sounds.ts     motor, vento, pneus, cascalho, trânsito passando, batida
+  music.ts      rádio lo-fi gerativo
   maps/map.ts     formato de um mapa
   maps/forest.ts  paleta, fog, céu, cenário (dados, não lógica)
 ```

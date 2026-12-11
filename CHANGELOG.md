@@ -40,6 +40,7 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Som do carro: motor sintetizado (dente-de-serra + sub em lowpass que abre com o acelerador) com câmbio falso de 5 marchas (rpm cai na troca), vento e rolagem que crescem com a velocidade, cascalho no acostamento. No menu, o W acelera o motor parado enquanto o botão enche. Tudo silencia na pausa.
 - Som do trânsito: o veículo mais próximo passa como um "whoosh" com pan estéreo pelo lado em que está; caminhões mais graves e altos. Batidas têm um baque proporcional ao impacto.
 - Sons de interface discretos: tique ao trocar de aba, nota ao escolher mapa ou pintura (cada pintura num tom), arpejo subindo ao partir/continuar e descendo ao pausar.
+- Rádio lo-fi gerativo (`music.ts`): progressão Fmaj7–Em7–Dm9–Cmaj9 a 76 BPM com teclado suave, baixo, batida com swing, melodia pentatônica aleatória e chiado de vinil; toca no menu, na pausa e dirigindo, no volume Música.
 
 ### Alterado
 - HUD enxuto ao dirigir: teclas WASD de profundidade, velocímetro e botão Pausa (P). Densidade e conexão do teclado foram para a central; o cartão central de controles foi substituído por ela.
