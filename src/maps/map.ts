@@ -24,6 +24,8 @@ export interface Prop {
   scale: [number, number];
   /** faces the road instead of a random turn: local +x points at the road (lamps, billboards) */
   face?: boolean;
+  /** one side only (sea maps default to the land, on the left) */
+  side?: 'left' | 'right';
 }
 
 /** A map is data: palette, light, sky and scenery. Logic stays in the engine files. */
@@ -60,6 +62,9 @@ export interface GameMap {
   elevated?: { drop: number; wall: number };
   /** sea color: the right side drops off a cliff into the sea, and props stay on the left */
   sea?: number;
+  /** far coast on the sea side, always on the horizon (it rides with the sky and turns with the road).
+   *  Built around the driver: -z ahead, +x right, y = 0 at the water. */
+  seaMark?: (horizon: THREE.Color) => THREE.Object3D;
   /** snow drifting down around the car */
   snowfall?: boolean;
   props: Prop[];

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameMap } from './maps/map';
-import { ROAD_HALF, ROAD_LEFT, SHOULDER, groundY, place } from './road';
+import { ROAD_HALF, ROAD_LEFT, SEA_Y, SHOULDER, groundY, place } from './road';
 import { frameAt, toWorld } from './track';
 
 const TILE = 60; // m of road per scenery tile
@@ -56,7 +56,7 @@ export function createScenery(parent: THREE.Object3D, map: GameMap) {
       const n = Math.ceil(prop.perTile);
       for (let i = 0; i < n; i++) {
         const idx = tile * n + i;
-        const side = map.sea !== undefined || Math.random() < 0.5 ? -1 : 1; // sea maps: right side is water
+        const side = prop.side === 'right' ? 1 : prop.side === 'left' || map.sea !== undefined || Math.random() < 0.5 ? -1 : 1; // sea maps: the beach only gets props that ask for it
         const t = Math.random();
         const x = side * ((side < 0 ? edgeL : edge) + prop.near + (prop.far - prop.near) * t * t); // denser near the road
         const s = s0 + Math.random() * TILE;
@@ -284,7 +284,6 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
     dome.add(stars);
   }
   // Sea: a wide disc at a fixed height, riding with the dome but not with the hills.
-  const SEA_Y = -6; // the road rolls between -3 and +3 and the bank drops 2: the cliff still stands above the water
   let sea: THREE.Group | null = null;
   let boats: THREE.Group | null = null;
   let glitter: THREE.Points | null = null;
@@ -336,8 +335,8 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
     const sail = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 1, -1.8), new THREE.Vector3(0, 9, 0.2), new THREE.Vector3(0, 1, 2.2)]);
     const haze = (h: number, k: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(h).lerp(horizonC, k), fog: false, side: THREE.DoubleSide });
     for (let j = 0; j < 6; j++) {
-      const a = 0.35 + Math.random() * 2.4; // right side, ahead to behind
-      const d = 220 + Math.random() * 330;
+      const a = 0.75 + Math.random() * 1.9; // right side, clear of the far coast ahead
+      const d = 160 + Math.random() * 300;
       const k = 0.35 + (d / 550) * 0.4;
       const b = new THREE.Group();
       b.add(new THREE.Mesh(hull, haze(0x2f3f55, k)), new THREE.Mesh(sail, haze(0xfffaf0, k * 0.8)));
@@ -345,6 +344,7 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
       b.rotation.y = Math.random() * Math.PI;
       boats.add(b);
     }
+    if (map.seaMark) boats.add(map.seaMark(horizonC));
     dome.add(boats);
   }
   parent.add(dome);

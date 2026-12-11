@@ -24,8 +24,29 @@ export const ROAD_LEFT = ROAD_HALF + MEDIAN + ONCOMING * LANE_W;
 export const oncomingX = (i: number) => -ROAD_HALF - MEDIAN - LANE_W / 2 - i * LANE_W;
 const LEDGE = 3; // elevated roads: m of walkway past the shoulder before the drop
 
-/** Ground height beside the road at x: the gentle valley, or the drop beside an elevated road. */
+/**
+ * Sea maps: the seafront on the right, as (m past the shoulder, height) points.
+ * A promenade at road level, a low wall, then a wide beach sloping into the water.
+ * The road is flat on these maps, so the waterline always lands at SEA_Y.
+ */
+export const SEA_Y = -1.6;
+export const PROMENADE = 6; // m of paving before the wall
+export const WATERLINE = 38; // m past the shoulder where sand meets sea
+const BEACH: [number, number][] = [[0, 0], [PROMENADE, 0], [PROMENADE + 0.05, -0.8], [16, -1], [28, -1.3], [WATERLINE, SEA_Y - 0.02], [46, -2.4], [70, -4.5]];
+function beachY(d: number) {
+  for (let i = 1; i < BEACH.length; i++) {
+    const [d1, y1] = BEACH[i];
+    if (d <= d1) {
+      const [d0, y0] = BEACH[i - 1];
+      return y0 + ((y1 - y0) * (d - d0)) / (d1 - d0);
+    }
+  }
+  return BEACH[BEACH.length - 1][1];
+}
+
+/** Ground height beside the road at x: the gentle valley, the beach, or the drop beside an elevated road. */
 export function groundY(map: GameMap, x: number) {
+  if (map.sea !== undefined && x > 0) return beachY(x - ROAD_HALF - SHOULDER);
   const d = away(x);
   if (map.elevated && d > ROAD_HALF + SHOULDER + LEDGE) return -map.elevated.drop;
   return liftAt(d);
@@ -196,25 +217,32 @@ function buildChunk(s0: number, map: GameMap) {
     return ribbon(xs, s0, CHUNK, (x) => (x > x0 + 0.005 && x < x0 + 0.305 ? WALL_H : 0));
   };
   const wall = map.elevated ? mergeGeometries([wallAt(-edgeL - 0.31), wallAt(edge)]) : new THREE.BufferGeometry();
-  // Sea maps: a short grassy bank sloping down toward the edge (so the driver sees over it),
-  // then a rock face straight down into the sea.
-  const cliff = edge + 7;
-  const bank = (x: number) => -2 * Math.min(1, Math.max(0, (x - edge - 1.5) / (cliff - edge - 1.5))) ** 1.4;
   const tint = groundTint(map);
   const ground = mergeGeometries([
     ribbon(outL, s0, CHUNK, ground_, tint),
-    map.sea === undefined
-      ? ribbon(out, s0, CHUNK, ground_, tint)
-      : ribbon(
-          [edge, edge + 1.5, edge + 3.5, edge + 5.5, cliff, cliff + 0.05, cliff + 1.5],
-          s0,
-          CHUNK,
-          (x) => (x > cliff + 1 ? -30 : bank(Math.min(x, cliff))),
-          // the cliff face is bare rock, so the coast ahead reads as stone, not as more meadow
-          (s, x, c) => (x > cliff + 0.02 ? c.setHex(map.shoulder).multiplyScalar(0.82) : tint(s, x, c)),
-        ),
+    map.sea === undefined ? ribbon(out, s0, CHUNK, ground_, tint) : seafront(s0, edge, map),
   ]);
   return { asphalt, shoulders, lines: mergeGeometries(lines), center, ground, wall, furniture: furniture(s0) };
+}
+
+const PAVING = [new THREE.Color(0xe8e0d2), new THREE.Color(0xb9a892)];
+const DRY = new THREE.Color(0xf3e2bc);
+const WET = new THREE.Color(0xcdb186);
+const FOAM = new THREE.Color(0xffffff);
+
+/** The seafront: patterned promenade, wall, beach going from dry to wet, and a line of foam. */
+function seafront(s0: number, edge: number, map: GameMap) {
+  const xs = [0, 1.5, 3, 4.5, PROMENADE, PROMENADE + 0.05, 10, 16, 22, 28, 33, WATERLINE, 46, 70].map((d) => edge + d);
+  const ground = ribbon(xs, s0, CHUNK, (x) => groundY(map, x), (_s, x, c) => {
+    const d = x - edge;
+    if (d < PROMENADE + 0.02) return c.copy(PAVING[d > 4.6 ? 1 : 0]); // pale stone, a darker kerb along the wall
+    return c.copy(DRY).lerp(WET, Math.min(1, Math.max(0, (d - 24) / (WATERLINE - 24))) ** 1.5);
+  });
+  // Foam: a thin bright band riding just above the water where the sand goes under.
+  const foam = ribbon([edge + WATERLINE - 1.2, edge + WATERLINE - 0.4, edge + WATERLINE + 1.2], s0, CHUNK, () => SEA_Y + 0.08, (_s, x, c) =>
+    c.copy(FOAM).lerp(WET, x < edge + WATERLINE - 1 ? 0.5 : 0),
+  );
+  return mergeGeometries([ground, foam]);
 }
 
 type Part = 'asphalt' | 'shoulders' | 'lines' | 'center' | 'ground' | 'wall' | 'furniture';
