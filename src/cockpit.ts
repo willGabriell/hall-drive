@@ -47,14 +47,17 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   car.add(wheel);
 
   return {
-    update(s: number, x: number, speed: number, lateralVel: number, steer: number) {
+    /** shake: 0..1 from collisions */
+    update(s: number, x: number, speed: number, lateralVel: number, steer: number, shake: number) {
       place(car, s, x);
       car.rotation.y = -Math.atan2(lateralVel, Math.max(speed, 1)); // look where we're drifting
       wheel.rotation.z = -steer * 1.6;
 
       // Road texture under the tyres: tiny bumps scaled by speed.
       const k = Math.min(1, speed / 30);
-      camera.position.y = EYE_Y + (Math.sin(s * 0.9) * 0.006 + Math.sin(s * 2.3) * 0.003) * k;
+      const jolt = () => (Math.random() - 0.5) * shake * 0.08;
+      camera.position.x = EYE_X + jolt();
+      camera.position.y = EYE_Y + (Math.sin(s * 0.9) * 0.006 + Math.sin(s * 2.3) * 0.003) * k + jolt();
 
       const fov = FOV + FOV_BOOST * Math.min(1, speed / 40);
       if (Math.abs(camera.fov - fov) > 0.01) {

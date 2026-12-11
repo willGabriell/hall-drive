@@ -247,6 +247,43 @@ export function createTraffic(scene: THREE.Scene) {
       for (const v of active) if (v.s < player.s - BEHIND - 50 || v.s > player.s + AHEAD + 100) despawn(v);
     },
 
+    /**
+     * Player vs traffic, axis-aligned boxes in road-space. No game over: a bump costs speed.
+     * Returns the impact speed (m/s) so the camera can shake.
+     */
+    collide(): number {
+      let impact = 0;
+      for (const v of pool) {
+        if (!v.active) continue;
+        const ds = v.s - player.s;
+        const dx = laneX(v.lane) - player.x;
+        const overS = (v.kind.len + CAR_LEN) / 2 - Math.abs(ds);
+        const overX = (v.kind.wid + CAR_WID) / 2 - Math.abs(dx);
+        if (overS <= 0 || overX <= 0) continue;
+
+        if (overS < overX) {
+          // Nose to tail: separate along the road, the faster one gives up speed.
+          const closing = Math.abs(player.speed - v.speed);
+          impact = Math.max(impact, closing);
+          if (ds > 0) {
+            player.s -= overS;
+            player.speed = Math.min(player.speed, v.speed) * 0.85;
+          } else {
+            v.s -= overS;
+            player.speed = Math.max(player.speed, v.speed * 0.7); // shoved forward
+            v.speed = Math.min(v.speed, player.speed) * 0.85;
+          }
+        } else {
+          // Side swipe: push the player out sideways and bounce a little.
+          impact = Math.max(impact, Math.abs(player.lateralVel));
+          player.x -= Math.sign(dx) * overX;
+          player.lateralVel = -Math.sign(dx) * 2;
+          player.speed *= 0.97;
+        }
+      }
+      return impact;
+    },
+
     render(alpha: number) {
       for (const v of pool) {
         if (!v.active) continue;

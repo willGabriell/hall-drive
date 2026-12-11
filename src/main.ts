@@ -42,9 +42,13 @@ const STEP = 1 / 60;
 let acc = 0;
 let last = performance.now();
 
+let shake = 0; // 0..1, decays after a bump
+
 function update(dt: number) {
   updatePlayer(read(), dt);
   traffic.update(dt);
+  const impact = traffic.collide();
+  shake = Math.max(shake * Math.exp(-5 * dt), Math.min(1, impact / 8));
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -55,7 +59,7 @@ function render(alpha: number) {
   const x = lerp(player.px, player.x, alpha);
   road.update(s);
   traffic.render(alpha);
-  cockpit.update(s, x, player.speed, player.lateralVel, player.steer);
+  cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake);
   updateHud();
   renderer.render(scene, camera);
 }
