@@ -12,6 +12,8 @@ export interface Settings {
   muted: boolean;
   /** reduce motion: no wind streaks, camera roll or shake */
   calm: boolean;
+  /** automatic shifts, or E up / Q down */
+  gearbox: 'auto' | 'manual';
 }
 
 const KEY = 'hall-drive:settings';
@@ -26,6 +28,7 @@ const DEFAULTS: Settings = {
   music: 0.6,
   muted: false,
   calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  gearbox: 'auto',
 };
 
 function load(): Settings {
@@ -39,6 +42,7 @@ function load(): Settings {
   for (const k of Object.keys(DEFAULTS) as (keyof Settings)[]) {
     if (typeof raw[k] === typeof DEFAULTS[k]) (out as Record<string, unknown>)[k] = raw[k];
   }
+  if (out.gearbox !== 'manual') out.gearbox = 'auto';
   return out;
 }
 

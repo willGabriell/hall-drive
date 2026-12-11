@@ -11,7 +11,7 @@ import { createCarSounds } from './sounds';
 import { createRadio } from './music';
 import { createSpeedLines } from './speedlines';
 import { analog, pressed, read } from './input';
-import { CAR_WID, player, revRpm, updatePlayer } from './player';
+import { CAR_WID, player, requestShift, revRpm, updatePlayer } from './player';
 import { ROAD_HALF, SHOULDER } from './road';
 import { save, settings } from './settings';
 import { createQuality } from './quality';
@@ -112,7 +112,7 @@ let last = performance.now();
 let shake = 0; // 0..1, decays after a bump
 
 function update(dt: number) {
-  updatePlayer(state === 'driving' ? read() : IDLE, dt);
+  updatePlayer(state === 'driving' ? read() : IDLE, dt, settings.gearbox === 'auto');
   traffic.update(dt);
   const impact = traffic.collide();
   carSounds.bump(impact);
@@ -155,6 +155,13 @@ function frame(now: number) {
   acc += frameDt;
   last = now;
   if (pressed('KeyP')) togglePause();
+  // Manual gearbox: E up, Q down. Polled every frame so a press between sim steps isn't lost.
+  const up = pressed('KeyE');
+  const down = pressed('KeyQ');
+  if (state === 'driving' && settings.gearbox === 'manual') {
+    if (up) requestShift(1);
+    else if (down) requestShift(-1);
+  }
   if (state === 'paused') acc = 0;
   while (acc >= STEP) {
     update(STEP);
