@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameMap } from './maps/map';
 import { ROAD_HALF, ROAD_LEFT, SHOULDER, groundY, place } from './road';
-import { toWorld } from './track';
+import { frameAt, toWorld } from './track';
 
 const TILE = 60; // m of road per scenery tile
 const TILES = 8; // 480 m, past the fog
@@ -29,7 +29,7 @@ export function createScenery(parent: THREE.Object3D, map: GameMap) {
   const dummy = new THREE.Object3D(); // road-space -> world via place()
 
   const kinds = map.props.map((prop) => {
-    const count = prop.perTile * TILES;
+    const count = Math.ceil(prop.perTile) * TILES;
     const meshes = prop.parts.map((part) => {
       const mat =
         part.map || part.additive
@@ -53,8 +53,9 @@ export function createScenery(parent: THREE.Object3D, map: GameMap) {
   function roll(tile: number, k: number) {
     const s0 = k * TILE;
     for (const { prop, meshes } of kinds) {
-      for (let i = 0; i < prop.perTile; i++) {
-        const idx = tile * prop.perTile + i;
+      const n = Math.ceil(prop.perTile);
+      for (let i = 0; i < n; i++) {
+        const idx = tile * n + i;
         const side = map.sea !== undefined || Math.random() < 0.5 ? -1 : 1; // sea maps: right side is water
         const t = Math.random();
         const x = side * ((side < 0 ? edgeL : edge) + prop.near + (prop.far - prop.near) * t * t); // denser near the road
@@ -63,7 +64,7 @@ export function createScenery(parent: THREE.Object3D, map: GameMap) {
         pos.copy(dummy.position);
         if (prop.face) q.copy(dummy.quaternion).multiply(turn.setFromAxisAngle(up, side > 0 ? Math.PI : 0)); // local +x toward the road
         else q.setFromAxisAngle(up, Math.random() * Math.PI * 2);
-        const size = rand(prop.scale[0], prop.scale[1]);
+        const size = Math.random() < prop.perTile - i ? rand(prop.scale[0], prop.scale[1]) : 0; // fractional perTile: sometimes none
         scl.set(size, size * rand(0.85, 1.15), size);
         m.compose(pos, q, scl);
         prop.parts.forEach((part, p) => {
@@ -95,15 +96,22 @@ export function createScenery(parent: THREE.Object3D, map: GameMap) {
 /** Gradient sky dome with a low sun and the map's lights, following the player. */
 export function createSky(parent: THREE.Object3D, map: GameMap) {
   const R = 900;
-  const geo = new THREE.SphereGeometry(R, 24, 12);
+  const geo = new THREE.SphereGeometry(R, 48, 24);
   const top = new THREE.Color(map.skyTop);
   const horizon = new THREE.Color(map.horizon);
+  const glowC = new THREE.Color(map.glow ?? map.horizon);
+  const sunDir = new THREE.Vector3(...map.sun.dir).normalize();
   const c = new THREE.Color();
+  const v = new THREE.Vector3();
   const p = geo.attributes.position;
   const colors = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
-    const h = Math.max(0, p.getY(i) / R); // 0 at horizon, 1 at zenith
+    v.fromBufferAttribute(p, i).divideScalar(R);
+    const h = Math.max(0, v.y); // 0 at horizon, 1 at zenith
     c.copy(horizon).lerp(top, Math.pow(h, 0.6));
+    // Golden hour: the sky warms toward the sun, strongest low and close to it, a wide soft lobe.
+    const toward = Math.max(0, v.dot(sunDir));
+    c.lerp(glowC, Math.min(1, Math.pow(toward, 4) * Math.pow(1 - h, 1.5) * 1.2));
     c.toArray(colors, i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -113,10 +121,9 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
   );
   dome.renderOrder = -1;
 
-  const sunDir = new THREE.Vector3(...map.sun.dir).normalize();
   const night = !!map.night;
   const sun = new THREE.Mesh(
-    new THREE.CircleGeometry(night ? 16 : 38, 20), // at night: a small cool moon
+    new THREE.CircleGeometry(night ? 16 : (map.sunSize ?? 38), 24), // at night: a small cool moon
     new THREE.MeshBasicMaterial({ color: night ? 0xeef0ff : 0xfff0d0, fog: false, depthWrite: false }),
   );
   sun.position.copy(sunDir).multiplyScalar(R * 0.9);
@@ -134,6 +141,31 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
     halo.lookAt(0, 0, 0);
     dome.add(halo);
   }
+  if (map.rays) {
+    // Sun shafts: long thin wedges from the sun, bright at the root and fading to nothing (additive).
+    const pos: number[] = [];
+    const col: number[] = [];
+    const root = glowC.clone().lerp(new THREE.Color(0xffffff), 0.3).multiplyScalar(0.055);
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2 + Math.random() * 0.25;
+      const len = 180 + Math.random() * 320;
+      const w = 0.06 + Math.random() * 0.08;
+      pos.push(0, 0, 0, Math.cos(a - w) * len, Math.sin(a - w) * len, 0, Math.cos(a + w) * len, Math.sin(a + w) * len, 0);
+      const k = 0.5 + Math.random() * 0.5;
+      col.push(root.r * k, root.g * k, root.b * k, 0, 0, 0, 0, 0, 0);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const rays = new THREE.Mesh(
+      g,
+      new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+    );
+    rays.position.copy(sunDir).multiplyScalar(R * 0.905);
+    rays.lookAt(0, 0, 0);
+    rays.renderOrder = -1 + 0.02; // over the ridges: light spills across the hills
+    dome.add(rays);
+  }
   const cloudColor = new THREE.Color(map.horizon).lerp(new THREE.Color(0xffffff), 0.55);
   for (let i = 0; i < 9; i++) {
     const cloud = new THREE.Mesh(new THREE.CircleGeometry(1, 16), flatMat(cloudColor, night ? 0.12 : 0.55));
@@ -145,7 +177,17 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
     dome.add(cloud);
   }
   const horizonC = new THREE.Color(map.horizon);
-  const landC = new THREE.Color(map.hemi.ground).lerp(new THREE.Color(map.ground), 0.5);
+  // Peaks: slate rock under white caps (snow-white land would vanish into a pale sky).
+  const landC = map.skyline === 'peaks' ? new THREE.Color(0x4f5d7a) : new THREE.Color(map.hemi.ground).lerp(new THREE.Color(map.ground), 0.5);
+  const snowC = new THREE.Color(0xffffff);
+  // Distant land. On sea maps it only fills the left half and turns with the road,
+  // so the open sea always lies to the right.
+  const land = new THREE.Group();
+  dome.add(land);
+  const leftOnly = (a: number) => {
+    const d = Math.min(a - Math.PI, Math.PI * 2 - a); // 0 at straight ahead/behind, peaks at the left
+    return d <= 0 ? 0 : Math.min(1, d / 0.7) ** 2;
+  };
   [
     { radius: 640, height: 85, mix: 0.55, seed: 1.7 },
     { radius: 720, height: 130, mix: 0.32, seed: 4.1 },
@@ -159,30 +201,51 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
       // mesas: the same noise snapped to two levels, so tops come out flat with steep sides.
       // city: a random tower height per pair of segments, on top of the same rolling base.
       const tower = Math.abs((Math.sin(Math.floor(k / 2) * 12.9898 + l.seed) * 43758.5453) % 1);
-      return (
+      // peaks: a triangle wave rides on the rolling base, sharp summits with valleys between.
+      const tri = 1 - Math.abs((((a * (5 + i * 2)) / Math.PI + l.seed) % 2) - 1);
+      const h =
         l.height *
         (map.skyline === 'mesas'
           ? n > 0.62 ? 0.85 + 0.05 * Math.sin(a * 5) : 0.18
           : map.skyline === 'city'
             ? 0.12 + (tower > 0.85 ? 0.9 : 0.45) * tower * n
-            : n)
-      );
+            : map.skyline === 'peaks'
+              ? 0.35 + 1.5 * n * n + 0.7 * tri * tri * n
+              : n);
+      return map.sea === undefined ? h : -30 + (h + 30) * leftOnly(a);
     };
+    // Three rows per column: foot, snowline, summit. Peaks get white caps above the snowline;
+    // every skyline gets a faint haze lift at the foot (lighter where it meets the horizon).
+    const rock = landC.clone().lerp(horizonC, (1 - l.mix) * (map.skyline === 'peaks' ? 0.6 : 1)); // peaks: less haze, they tower
+    const foot = rock.clone().lerp(horizonC, 0.35);
+    const cap = snowC.clone().lerp(glowC, 0.25).lerp(horizonC, 0.35 - l.mix * 0.5); // caps catch the warm sun
+    const cols: number[] = [];
     for (let k = 0; k <= N; k++) {
       const a = (k / N) * Math.PI * 2;
       const h = heightAt(a + 1e-6);
       const x = Math.sin(a) * l.radius;
       const z = -Math.cos(a) * l.radius;
-      pos.push(x, -30, z, x, h, z);
+      const snowy = map.skyline === 'peaks' && h > l.height * 0.95;
+      const line = snowy ? l.height * 0.95 + (h - l.height * 0.95) * 0.35 : -30 + (h + 30) * 0.5; // caps on the summits only
+      pos.push(x, -30, z, x, line, z, x, h, z);
+      const top = snowy ? cap : rock;
+      cols.push(foot.r, foot.g, foot.b, rock.r, rock.g, rock.b, top.r, top.g, top.b);
     }
     const idx: number[] = [];
-    for (let k = 0; k < N; k++) idx.push(2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 1, 2 * k + 3, 2 * k + 2);
+    for (let k = 0; k < N; k++)
+      for (let r = 0; r < 2; r++) {
+        const a = 3 * k + r;
+        idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3);
+      }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     g.setIndex(idx);
-    const ridge = new THREE.Mesh(g, flatMat(landC.clone().lerp(horizonC, 1 - l.mix)));
+    const ridgeMat = flatMat(0xffffff);
+    ridgeMat.vertexColors = true;
+    const ridge = new THREE.Mesh(g, ridgeMat);
     ridge.renderOrder = -1 + (3 - i) * 0.01; // far ridges first, near ones paint over them
-    dome.add(ridge);
+    land.add(ridge);
     if (map.skyline === 'city' && night) {
       // A sea of lights: windows and streets as dots on the ridge, fading with distance like the ridge.
       const COUNT = [2600, 2000, 1400][i];
@@ -203,7 +266,7 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
       g2.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
       const lights = new THREE.Points(g2, new THREE.PointsMaterial({ size: [2.6, 2, 1.6][i], sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false }));
       lights.renderOrder = ridge.renderOrder + 0.001;
-      dome.add(lights);
+      land.add(lights);
     }
   });
   if (night) {
@@ -221,10 +284,69 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
     dome.add(stars);
   }
   // Sea: a wide disc at a fixed height, riding with the dome but not with the hills.
-  const SEA_Y = -10;
-  const sea =
-    map.sea === undefined ? null : new THREE.Mesh(new THREE.CircleGeometry(700, 32).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: map.sea }));
-  if (sea) dome.add(sea);
+  const SEA_Y = -6; // the road rolls between -3 and +3 and the bank drops 2: the cliff still stands above the water
+  let sea: THREE.Group | null = null;
+  let boats: THREE.Group | null = null;
+  let glitter: THREE.Points | null = null;
+  let glitterBase: number[] = [];
+  if (map.sea !== undefined) {
+    sea = new THREE.Group();
+    // Shallow turquoise near the cliffs, deepening farther out; the fog melts it into the sky.
+    const disc = new THREE.RingGeometry(0.1, 700, 64, 14).rotateX(-Math.PI / 2);
+    // No fog on the sea (the fog would swallow it whole from up on the cliff): its own ramp instead,
+    // shallow -> deep -> a pale band at the horizon, lighter toward the sun.
+    const shallow = new THREE.Color(map.sea).lerp(new THREE.Color(0xffffff), 0.15);
+    const deep = new THREE.Color(map.sea).multiplyScalar(0.7);
+    const dc: number[] = [];
+    const dp = disc.attributes.position;
+    const sunFlat = new THREE.Vector2(sunDir.x, sunDir.z).normalize();
+    for (let i = 0; i < dp.count; i++) {
+      const x = dp.getX(i);
+      const z = dp.getZ(i);
+      const r = Math.hypot(x, z);
+      c.copy(shallow).lerp(deep, Math.min(1, r / 220));
+      const toSun = r > 1 ? Math.max(0, (x * sunFlat.x + z * sunFlat.y) / r) : 0;
+      c.lerp(horizonC, Math.min(1, Math.max(0, (r - 280) / 420)) * (0.65 + 0.35 * toSun));
+      c.toArray(dc, i * 3);
+    }
+    disc.setAttribute('color', new THREE.Float32BufferAttribute(dc, 3));
+    sea.add(new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
+    // Glitter: a path of sparks on the water under the sun, widening with distance, twinkling.
+    const gp: number[] = [];
+    glitterBase = [];
+    const flat = new THREE.Vector2(sunDir.x, sunDir.z).normalize();
+    for (let j = 0; j < 900; j++) {
+      const d = 30 + Math.random() ** 0.7 * 620;
+      const side = (Math.random() - 0.5) * (6 + d * 0.22) * (Math.random() + 0.3);
+      gp.push(flat.x * d - flat.y * side, 0.05, flat.y * d + flat.x * side);
+      glitterBase.push(1 - (d / 700) ** 1.5); // fades into the haze far out (no fog on additive dots)
+    }
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3));
+    gg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(gp.length).fill(1), 3));
+    glitter = new THREE.Points(
+      gg,
+      new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, color: map.sun.color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+    );
+    sea.add(glitter);
+    dome.add(sea);
+    // Sailboats far out on the right, turning with the road like the land does.
+    boats = new THREE.Group();
+    const hull = new THREE.BoxGeometry(1.4, 0.8, 6).translate(0, 0.4, 0);
+    const sail = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 1, -1.8), new THREE.Vector3(0, 9, 0.2), new THREE.Vector3(0, 1, 2.2)]);
+    const haze = (h: number, k: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(h).lerp(horizonC, k), fog: false, side: THREE.DoubleSide });
+    for (let j = 0; j < 6; j++) {
+      const a = 0.35 + Math.random() * 2.4; // right side, ahead to behind
+      const d = 220 + Math.random() * 330;
+      const k = 0.35 + (d / 550) * 0.4;
+      const b = new THREE.Group();
+      b.add(new THREE.Mesh(hull, haze(0x2f3f55, k)), new THREE.Mesh(sail, haze(0xfffaf0, k * 0.8)));
+      b.position.set(Math.sin(a) * d, 0, -Math.cos(a) * d);
+      b.rotation.y = Math.random() * Math.PI;
+      boats.add(b);
+    }
+    dome.add(boats);
+  }
   parent.add(dome);
 
   parent.add(new THREE.HemisphereLight(map.hemi.sky, map.hemi.ground, map.hemi.intensity));
@@ -236,7 +358,17 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
     dome,
     update(s: number, x: number) {
       toWorld(s, x, 0, dome.position); // position only: the sun stays put in the world
-      if (sea) sea.position.y = SEA_Y - dome.position.y;
+      if (sea && boats && glitter) {
+        sea.position.y = boats.position.y = SEA_Y - dome.position.y;
+        land.rotation.y = boats.rotation.y = -frameAt(s).heading; // land left, sea right, whatever the bend
+        const col = glitter.geometry.attributes.color as THREE.BufferAttribute;
+        for (let j = 0; j < 90; j++) {
+          const i = Math.floor(Math.random() * col.count);
+          const v = (Math.random() < 0.35 ? 1 : Math.random() * 0.25) * glitterBase[i];
+          col.setXYZ(i, v, v, v);
+        }
+        col.needsUpdate = true;
+      }
     },
   };
 }

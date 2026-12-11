@@ -196,4 +196,4 @@ requestAnimationFrame(frame);
 
 // ?debug: hands the renderer to the console for frame-time and draw-call checks.
 if (new URLSearchParams(location.search).has('debug'))
-  Object.assign(window, { hd: { renderer, scene, camera, player, traffic, get world() { return world; }, quality, render: () => renderer.render(scene, camera) } });
+  Object.assign(window, { hd: { renderer, scene, camera, player, traffic, get world() { return world; }, quality, setMap, drive, render: () => renderer.render(scene, camera) } });

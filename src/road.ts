@@ -62,15 +62,24 @@ const GROUND_W = 220; // m of ground each side, past the fog
  * A strip lying on the road from (s0, xs[0]) to (s0+len, xs[last]), bent along the track.
  * xs lists the cross-section; extra points let the ground lift away from the road.
  */
-function ribbon(xs: number[], s0: number, len: number, lift: boolean | ((x: number) => number) = false) {
+function ribbon(
+  xs: number[],
+  s0: number,
+  len: number,
+  lift: boolean | ((x: number) => number) = false,
+  tint?: (s: number, x: number, out: THREE.Color) => THREE.Color,
+) {
   const n = Math.max(1, Math.round(len / STEP));
   const pos: number[] = [];
+  const col: number[] = [];
   const v = new THREE.Vector3();
+  const c = new THREE.Color();
   for (let i = 0; i <= n; i++) {
     const s = s0 + (len * i) / n;
     for (const x of xs) {
       toWorld(s, x, typeof lift === 'function' ? lift(x) : lift ? liftAt(Math.abs(x)) : 0, v);
       pos.push(v.x, v.y, v.z);
+      if (tint) tint(s, x, c).toArray(col, col.length);
     }
   }
   const idx: number[] = [];
@@ -83,9 +92,38 @@ function ribbon(xs: number[], s0: number, len: number, lift: boolean | ((x: numb
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  if (tint) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
+}
+
+// Smooth value noise in road space (s, x), so ground patches stay put whatever the rebase does.
+const hash = (i: number, j: number) => {
+  const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+};
+function noise(u: number, w: number) {
+  const i = Math.floor(u);
+  const j = Math.floor(w);
+  const fu = u - i;
+  const fw = w - j;
+  const su = fu * fu * (3 - 2 * fu);
+  const sw = fw * fw * (3 - 2 * fw);
+  const a = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * su;
+  const b = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * su;
+  return a + (b - a) * sw;
+}
+
+/** Ground color at (s, x): the map's ground blended with its groundMix in soft patches. */
+function groundTint(map: GameMap) {
+  const pal = [map.ground, ...(map.groundMix ?? [])].map((h) => new THREE.Color(h));
+  return (s: number, x: number, out: THREE.Color) => {
+    const t = Math.min(0.999, noise(s / 34, x / 22) * 0.7 + noise(s / 9, x / 7) * 0.3); // big patches, fine grain
+    const f = t * (pal.length - 1);
+    const k = Math.floor(f);
+    return out.copy(pal[k]).lerp(pal[Math.min(k + 1, pal.length - 1)], f - k);
+  };
 }
 
 const across = (x0: number, w: number) => [x0, x0 + w];
@@ -147,7 +185,7 @@ function buildChunk(s0: number, map: GameMap) {
   for (let i = 1; i < ONCOMING; i++) dashed(oncomingX(i) + LANE_W / 2);
   const mid = -ROAD_HALF - MEDIAN / 2; // double yellow: no crossing
   const center = mergeGeometries([ribbon(across(mid + 0.08, LINE_W), s0, CHUNK), ribbon(across(mid - 0.08 - LINE_W, LINE_W), s0, CHUNK)]);
-  const out = [edge, edge + LEDGE, edge + LEDGE + 0.05, edge + 6, edge + 20, edge + 50, edge + 100, edge + GROUND_W];
+  const out = [edge, edge + LEDGE, edge + LEDGE + 0.05, edge + 6, edge + 10, edge + 15, edge + 20, edge + 30, edge + 50, edge + 75, edge + 100, edge + GROUND_W];
   const outL = out.map((d) => -(d + edgeL - edge)).reverse();
   const ground_ = (x: number) => groundY(map, x);
   // Elevated: a concrete wall on each edge. Same strip trick as the ground: x barely steps,
@@ -158,12 +196,23 @@ function buildChunk(s0: number, map: GameMap) {
     return ribbon(xs, s0, CHUNK, (x) => (x > x0 + 0.005 && x < x0 + 0.305 ? WALL_H : 0));
   };
   const wall = map.elevated ? mergeGeometries([wallAt(-edgeL - 0.31), wallAt(edge)]) : new THREE.BufferGeometry();
-  const cliff = edge + 9; // sea maps: a short grassy verge, then straight down below the sea
+  // Sea maps: a short grassy bank sloping down toward the edge (so the driver sees over it),
+  // then a rock face straight down into the sea.
+  const cliff = edge + 7;
+  const bank = (x: number) => -2 * Math.min(1, Math.max(0, (x - edge - 1.5) / (cliff - edge - 1.5))) ** 1.4;
+  const tint = groundTint(map);
   const ground = mergeGeometries([
-    ribbon(outL, s0, CHUNK, ground_),
+    ribbon(outL, s0, CHUNK, ground_, tint),
     map.sea === undefined
-      ? ribbon(out, s0, CHUNK, ground_)
-      : ribbon([edge, edge + 5, cliff, cliff + 1.5], s0, CHUNK, (x) => (x > cliff ? -30 : liftAt(x))),
+      ? ribbon(out, s0, CHUNK, ground_, tint)
+      : ribbon(
+          [edge, edge + 1.5, edge + 3.5, edge + 5.5, cliff, cliff + 0.05, cliff + 1.5],
+          s0,
+          CHUNK,
+          (x) => (x > cliff + 1 ? -30 : bank(Math.min(x, cliff))),
+          // the cliff face is bare rock, so the coast ahead reads as stone, not as more meadow
+          (s, x, c) => (x > cliff + 0.02 ? c.setHex(map.shoulder).multiplyScalar(0.82) : tint(s, x, c)),
+        ),
   ]);
   return { asphalt, shoulders, lines: mergeGeometries(lines), center, ground, wall, furniture: furniture(s0) };
 }
@@ -176,7 +225,7 @@ export function createRoad(parent: THREE.Object3D, map: GameMap) {
     shoulders: flat(map.shoulder, 1),
     lines: flat(map.lines, 2),
     center: flat(YELLOW, 2),
-    ground: new THREE.MeshLambertMaterial({ color: map.ground }),
+    ground: new THREE.MeshLambertMaterial({ vertexColors: true }),
     wall: new THREE.MeshLambertMaterial({ color: map.elevated?.wall ?? 0, flatShading: true }),
     furniture: vertexColored(),
   };
