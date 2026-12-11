@@ -39,6 +39,7 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Núcleo de áudio (`audio.ts`): WebAudio sintetizado, sem arquivos; liga no primeiro clique ou tecla; buses de efeitos e música com limitador; volumes e mudo da aba Som aplicados ao vivo. A aba avisa quando o navegador ainda não liberou o som.
 - Som do carro: motor sintetizado (dente-de-serra + sub em lowpass que abre com o acelerador) com câmbio falso de 5 marchas (rpm cai na troca), vento e rolagem que crescem com a velocidade, cascalho no acostamento. No menu, o W acelera o motor parado enquanto o botão enche. Tudo silencia na pausa.
 - Som do trânsito: o veículo mais próximo passa como um "whoosh" com pan estéreo pelo lado em que está; caminhões mais graves e altos. Batidas têm um baque proporcional ao impacto.
+- Sons de interface discretos: tique ao trocar de aba, nota ao escolher mapa ou pintura (cada pintura num tom), arpejo subindo ao partir/continuar e descendo ao pausar.
 
 ### Alterado
 - HUD enxuto ao dirigir: teclas WASD de profundidade, velocímetro e botão Pausa (P). Densidade e conexão do teclado foram para a central; o cartão central de controles foi substituído por ela.

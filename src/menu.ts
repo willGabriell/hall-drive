@@ -36,6 +36,8 @@ export interface MenuOptions {
   onAudio(): void;
   /** true once the browser allows sound */
   audioRunning(): boolean;
+  /** interface sound: tab switch, a choice, ... */
+  sound(kind: 'tick' | 'pop', step?: number): void;
 }
 
 /** Carro: paint chips. The hood in front of you is the live preview. */
@@ -56,6 +58,7 @@ function buildCarro(panel: HTMLElement, opts: MenuOptions) {
     b.style.setProperty('--paint', css(p.hex));
     b.onclick = () => {
       opts.onPaint(p.hex);
+      opts.sound('pop', PAINTS.indexOf(p));
       mark();
     };
     return { b, p };
@@ -142,6 +145,7 @@ function buildDestino(panel: HTMLElement, opts: MenuOptions) {
     el('span', 'mood', card, m.mood);
     card.onclick = () => {
       opts.onMap(m.id);
+      opts.sound('pop');
       mark();
     };
     return { card, id: m.id };
@@ -223,8 +227,10 @@ export function createMenu(opts: MenuOptions) {
   const som = buildSom(panels.som, opts);
 
   let current = 0;
-  function select(i: number) {
-    current = (i + TABS.length) % TABS.length;
+  function select(i: number, quiet = false) {
+    const next = (i + TABS.length) % TABS.length;
+    if (next !== current && !quiet) opts.sound('tick');
+    current = next;
     tabs.forEach((t, j) => {
       t.setAttribute('aria-selected', String(j === current));
       t.tabIndex = j === current ? 0 : -1;
@@ -239,7 +245,7 @@ export function createMenu(opts: MenuOptions) {
       tabs[current].focus();
     }
   };
-  select(0);
+  select(0, true);
 
   const foot = el('footer', 'foot', screen);
   el('p', 'controls', foot).innerHTML = '<kbd>W</kbd> acelera · <kbd>S</kbd> freia · <kbd>A</kbd> <kbd>D</kbd> esterçam';

@@ -49,9 +49,31 @@ export function createAudio() {
     buses.music.gain.setTargetAtTime(settings.music * 0.7, t, SMOOTH); // music sits under the car
   }
 
+  /** A soft triangle note with a quick attack and gentle tail. */
+  function note(freq: number, at: number, dur: number, vol: number) {
+    if (!buses || buses.ctx.state !== 'running') return;
+    const { ctx, sfx } = buses;
+    const t = ctx.currentTime + at;
+    const env = new GainNode(ctx, { gain: 0 });
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(vol, t + 0.008);
+    env.gain.setTargetAtTime(0, t + 0.01, dur / 3);
+    const o = new OscillatorNode(ctx, { type: 'triangle', frequency: freq });
+    o.connect(env).connect(sfx);
+    o.start(t);
+    o.stop(t + dur + 0.2);
+  }
+
   return {
     unlock,
     apply,
+    /** Interface sounds, quiet and short: they sit under the engine. */
+    ui: {
+      tick: () => note(1320, 0, 0.05, 0.05),
+      pop: (step = 0) => note(660 * 2 ** (step / 12), 0, 0.12, 0.08),
+      go: () => (note(659, 0, 0.25, 0.08), note(988, 0.09, 0.4, 0.08)), // E5 then B5: off we go
+      pause: () => (note(988, 0, 0.2, 0.06), note(659, 0.08, 0.3, 0.06)),
+    },
     /** True once the browser lets us play. */
     get running() {
       return buses?.ctx.state === 'running';

@@ -44,10 +44,15 @@ function park() {
 }
 park();
 
-const drive = () => (state = 'driving');
+const drive = () => {
+  state = 'driving';
+  audio.ui.go();
+};
 const togglePause = () => {
-  if (state === 'driving') state = 'paused';
-  else if (state === 'paused') state = 'driving';
+  if (state === 'driving') {
+    state = 'paused';
+    audio.ui.pause();
+  } else if (state === 'paused') drive();
 };
 addEventListener('blur', () => state === 'driving' && (state = 'paused')); // tabbing away never costs anything
 
@@ -78,6 +83,7 @@ const menu = createMenu({
   },
   onAudio: audio.apply,
   audioRunning: () => audio.running,
+  sound: (kind, step) => (kind === 'tick' ? audio.ui.tick() : audio.ui.pop(step)),
 });
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let look = 1; // camera glances at the head unit while it's open
