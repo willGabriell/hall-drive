@@ -32,6 +32,13 @@ export function createHud(opts: { onPause(): void }) {
     return { code, fill };
   });
 
+  // Trip chip: map name and km driven since this map was picked.
+  const trip = el('div', 'trip', root);
+  const tripMap = el('span', 'trip-map', trip);
+  const tripKm = el('span', 'trip-km', trip);
+  let tripFrom = NaN;
+  let tripLabel = '';
+
   const speedo = el('div', 'speedo', root);
   const speedNum = el('span', 'num', speedo);
   el('span', 'kmh', speedo, 'km/h');
@@ -42,10 +49,17 @@ export function createHud(opts: { onPause(): void }) {
   pause.onclick = () => opts.onPause();
 
   return {
-    update(speedMs: number, state: GameState) {
+    update(speedMs: number, state: GameState, s: number, mapLabel: string) {
       for (const { code, fill } of fills) fill.style.transform = `scaleY(${analog.depth(code)})`;
       const driving = state === 'driving';
-      speedo.hidden = pause.hidden = !driving;
+      speedo.hidden = pause.hidden = trip.hidden = !driving;
+      if (mapLabel !== tripLabel || !(s >= tripFrom)) {
+        tripLabel = mapLabel;
+        tripFrom = s;
+        tripMap.textContent = mapLabel;
+      }
+      const km = ((s - tripFrom) / 1000).toFixed(1).replace('.', ',') + ' km';
+      if (tripKm.textContent !== km) tripKm.textContent = km;
       const kmh = String(Math.round(speedMs * 3.6));
       if (speedNum.textContent !== kmh) speedNum.textContent = kmh;
     },

@@ -128,7 +128,7 @@ function render(alpha: number, frameDt: number) {
   traffic.render(alpha);
   cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake, look, settings.calm, frameDt, player.rpm);
   speedLines.update(player.speed, frameDt, state === 'driving' && !settings.calm);
-  hud.update(player.speed, state);
+  hud.update(player.speed, state, player.s, mapById(settings.map).label);
   menu.update(state, frameDt);
 
   // Parked in the menu, W revs the engine as the start bar fills.
