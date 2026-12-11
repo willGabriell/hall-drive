@@ -208,7 +208,10 @@ function buildDestino(panel: HTMLElement, opts: MenuOptions) {
     art.style.setProperty('--hz', css(m.horizon));
     art.style.setProperty('--ground', css(m.ground));
     art.style.setProperty('--road', css(m.asphalt));
-    art.style.setProperty('--sun', css(m.sun.color));
+    art.style.setProperty('--sun', css(m.night ? 0xeef0ff : m.sun.color));
+    art.style.setProperty('--glow', css(m.glow ?? m.horizon));
+    art.style.setProperty('--sx', `${Math.round(50 + m.sun.dir[0] * 60)}%`); // sun where it hangs on the drive: left or right
+    art.style.setProperty('--sr', `${Math.round((m.night ? 16 : (m.sunSize ?? 38)) / 5)}px`);
     el('span', 'name', card, m.label);
     el('span', 'mood', card, m.mood);
     traitBars(card, m.traits);

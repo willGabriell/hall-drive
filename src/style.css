@@ -128,7 +128,8 @@ button { font-family: var(--font); }
   border-radius: 8px;
   /* a tiny version of the map: its sky, low sun, ground and road, from the map's own colors */
   background:
-    radial-gradient(circle at 30% 58%, var(--sun) 0 7px, transparent 8px),
+    radial-gradient(circle at var(--sx, 30%) 55%, var(--sun) 0 var(--sr, 7px), transparent calc(var(--sr, 7px) + 1px)),
+    radial-gradient(ellipse 60% 70% at var(--sx, 30%) 58%, var(--glow, transparent), transparent 70%),
     linear-gradient(180deg, var(--sky) 0%, var(--hz) 58%, var(--ground) 58.5%);
 }
 .route .art::after {
