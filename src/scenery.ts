@@ -106,6 +106,55 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
   sun.position.copy(sunDir).multiplyScalar(R * 0.9);
   sun.lookAt(0, 0, 0);
   dome.add(sun);
+
+  // Painted layers, all unlit and fog-free, riding with the dome:
+  // a soft halo around the sun, long cloud streaks, and 3 ridges of distant hills whose colors
+  // fade toward the horizon the farther they are (atmospheric perspective).
+  const flatMat = (color: THREE.ColorRepresentation, opacity = 1) =>
+    new THREE.MeshBasicMaterial({ color, fog: false, depthWrite: false, transparent: opacity < 1, opacity, side: THREE.DoubleSide });
+  for (const [r, o] of [[80, 0.22], [130, 0.1]] as const) {
+    const halo = new THREE.Mesh(new THREE.CircleGeometry(r, 28), flatMat(0xfff0d0, o));
+    halo.position.copy(sunDir).multiplyScalar(R * 0.91);
+    halo.lookAt(0, 0, 0);
+    dome.add(halo);
+  }
+  const cloudColor = new THREE.Color(map.horizon).lerp(new THREE.Color(0xffffff), 0.55);
+  for (let i = 0; i < 9; i++) {
+    const cloud = new THREE.Mesh(new THREE.CircleGeometry(1, 16), flatMat(cloudColor, 0.55));
+    const az = (i / 9) * Math.PI * 2 + Math.random() * 0.5;
+    const el = 0.12 + Math.random() * 0.22;
+    cloud.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(R * 0.88);
+    cloud.lookAt(0, 0, 0);
+    cloud.scale.set(90 + Math.random() * 120, 10 + Math.random() * 8, 1); // long thin streaks
+    dome.add(cloud);
+  }
+  const horizonC = new THREE.Color(map.horizon);
+  const landC = new THREE.Color(map.hemi.ground).lerp(new THREE.Color(map.ground), 0.5);
+  [
+    { radius: 640, height: 85, mix: 0.55, seed: 1.7 },
+    { radius: 720, height: 130, mix: 0.32, seed: 4.1 },
+    { radius: 800, height: 175, mix: 0.16, seed: 8.3 },
+  ].forEach((l, i) => {
+    const N = 120;
+    const pos: number[] = [];
+    for (let k = 0; k <= N; k++) {
+      const a = (k / N) * Math.PI * 2;
+      const h =
+        l.height *
+        (0.55 + 0.25 * Math.sin(a * 3 + l.seed) + 0.15 * Math.sin(a * 7 + l.seed * 2) + 0.05 * Math.sin(a * 17 + l.seed * 3));
+      const x = Math.sin(a) * l.radius;
+      const z = -Math.cos(a) * l.radius;
+      pos.push(x, -30, z, x, h, z);
+    }
+    const idx: number[] = [];
+    for (let k = 0; k < N; k++) idx.push(2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 1, 2 * k + 3, 2 * k + 2);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    const ridge = new THREE.Mesh(g, flatMat(landC.clone().lerp(horizonC, 1 - l.mix)));
+    ridge.renderOrder = -1 + (3 - i) * 0.01; // far ridges first, near ones paint over them
+    dome.add(ridge);
+  });
   parent.add(dome);
 
   parent.add(new THREE.HemisphereLight(map.hemi.sky, map.hemi.ground, map.hemi.intensity));
