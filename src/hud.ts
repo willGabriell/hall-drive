@@ -40,6 +40,8 @@ export function createHud(opts: { onPause(): void }) {
   let tripLabel = '';
 
   const speedo = el('div', 'speedo', root);
+  const gear = el('span', 'gear', speedo);
+  gear.setAttribute('aria-label', 'Marcha');
   const speedNum = el('span', 'num', speedo);
   el('span', 'kmh', speedo, 'km/h');
 
@@ -49,7 +51,7 @@ export function createHud(opts: { onPause(): void }) {
   pause.onclick = () => opts.onPause();
 
   return {
-    update(speedMs: number, state: GameState, s: number, mapLabel: string) {
+    update(speedMs: number, state: GameState, s: number, mapLabel: string, gearNo: number, manual: boolean) {
       for (const { code, fill } of fills) fill.style.transform = `scaleY(${analog.depth(code)})`;
       const driving = state === 'driving';
       speedo.hidden = pause.hidden = trip.hidden = !driving;
@@ -62,6 +64,9 @@ export function createHud(opts: { onPause(): void }) {
       if (tripKm.textContent !== km) tripKm.textContent = km;
       const kmh = String(Math.round(speedMs * 3.6));
       if (speedNum.textContent !== kmh) speedNum.textContent = kmh;
+      const g = String(gearNo);
+      if (gear.textContent !== g) gear.textContent = g;
+      gear.classList.toggle('manual', manual); // bigger when the player is the one shifting
     },
   };
 }

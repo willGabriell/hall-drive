@@ -80,6 +80,30 @@ function buildCarro(panel: HTMLElement, opts: MenuOptions) {
   };
   mark();
   el('p', 'hint', panel, 'O capô à sua frente mostra a cor na hora.');
+
+  // Gearbox: automatic by default; manual shifts with E and Q, read by depth like everything else.
+  const box = el('div', 'gearbox', panel);
+  box.setAttribute('role', 'radiogroup');
+  box.setAttribute('aria-label', 'Câmbio');
+  el('span', 'gearbox-name', box, 'Câmbio');
+  const keys = el('p', 'hint', panel);
+  const modes = ([['auto', 'Automático'], ['manual', 'Manual']] as const).map(([mode, label]) => {
+    const b = el('button', 'mute', box, label);
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.onclick = () => {
+      settings.gearbox = mode;
+      save();
+      opts.sound('pop', mode === 'auto' ? 0 : 3);
+      showMode();
+    };
+    return { b, mode };
+  });
+  const showMode = () => {
+    for (const { b, mode } of modes) b.setAttribute('aria-checked', String(settings.gearbox === mode));
+    keys.innerHTML = settings.gearbox === 'manual' ? '<kbd>E</kbd> sobe a marcha · <kbd>Q</kbd> desce' : 'A mão troca sozinha na hora certa.';
+  };
+  showMode();
 }
 
 /** Som: volumes saved in settings; the audio engine (next phase) reads them from there. */
