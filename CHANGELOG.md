@@ -32,3 +32,4 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - `world.ts` e registro de mapas (`maps/index.ts`): o mapa pode ser trocado em tempo real (descarta e recria o mundo); mapas ganham nome e frase de clima.
 - Central multimídia no painel (menu inicial e pausa): status do teclado com botão de conectar, frase de apresentação, abas Destino/Carro/Som (mouse, setas ou A/D por profundidade) e botão Partir/Continuar. A câmera olha para o console enquanto a central está aberta.
 - Fonte Nunito (self-hosted via @fontsource) e CSS movido para `src/style.css`.
+- "Segure W para partir/continuar": o botão enche na velocidade da profundidade do W (aperto total ~0,9 s, meio aperto o dobro); a central afunda no painel ao sair e sobe ao voltar. Clique também funciona.

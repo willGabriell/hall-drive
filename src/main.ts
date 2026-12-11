@@ -97,7 +97,7 @@ function render(alpha: number, frameDt: number) {
   traffic.render(alpha);
   cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake, look);
   hud.update(player.speed, state);
-  menu.update(state);
+  menu.update(state, frameDt);
   renderer.render(scene, camera);
 }
 

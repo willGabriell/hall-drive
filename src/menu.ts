@@ -1,6 +1,6 @@
 import '@fontsource-variable/nunito';
 import type { GameState } from './hud';
-import { board, connect, hidSupported, pressed } from './input';
+import { analog, board, connect, hidSupported, pressed } from './input';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, text = '') => {
   const e = document.createElement(tag);
@@ -19,6 +19,9 @@ const TABS = [
   ['som', 'Som'],
 ] as const;
 export type TabId = (typeof TABS)[number][0];
+
+const HOLD = 0.9; // seconds of full-depth W to set off; half depth takes twice as long
+const LEAVE_MS = 560; // matches .unit transition
 
 export interface MenuOptions {
   /** Partir from the menu, Continuar from pause. */
@@ -92,15 +95,51 @@ export function createMenu(opts: MenuOptions) {
   const goLabel = el('span', 'label', go);
   go.onclick = () => opts.onGo();
 
+  // Hold W to go: the bar fills at the speed of the key's depth. The library's pitch, before the first metre.
+  let charge = 0;
+  let last: GameState | null = null;
+  let leaveTimer = 0;
+
+  function show(open: boolean) {
+    clearTimeout(leaveTimer);
+    if (open) {
+      unit.hidden = false;
+      unit.classList.remove('leaving');
+      unit.classList.add('arriving');
+      requestAnimationFrame(() => requestAnimationFrame(() => unit.classList.remove('arriving')));
+    } else {
+      unit.classList.add('leaving');
+      leaveTimer = window.setTimeout(() => (unit.hidden = true), LEAVE_MS);
+    }
+  }
+
   return {
     panels,
-    update(state: GameState) {
-      unit.hidden = state === 'driving';
-      if (unit.hidden) return;
+    /** dt: real frame time, s */
+    update(state: GameState, dt: number) {
+      if (state !== last) {
+        if (last !== null || state !== 'driving') show(state !== 'driving');
+        last = state;
+        charge = 0;
+      }
+      if (state === 'driving') return;
 
       const paused = state === 'paused';
       setText(heading, paused ? 'Pausado' : 'Dirija pela profundidade das teclas.');
-      setText(goLabel, paused ? 'Continuar' : 'Partir');
+      const verb = paused ? 'continuar' : 'partir';
+      if (go.dataset.verb !== verb) {
+        go.dataset.verb = verb;
+        goLabel.innerHTML = `Segure <kbd>W</kbd> para ${verb}`;
+        go.setAttribute('aria-label', paused ? 'Continuar' : 'Partir');
+      }
+
+      const w = analog.depth('KeyW');
+      charge = w > 0.05 ? Math.min(1, charge + (w * dt) / HOLD) : Math.max(0, charge - dt * 2.5);
+      go.style.setProperty('--charge', charge.toFixed(3));
+      if (charge >= 1) {
+        charge = 0;
+        opts.onGo();
+      }
 
       kb.classList.toggle('on', board !== null);
       setText(kb, board ? `Hall Effect · ${board}` : hidSupported ? 'Teclado comum' : 'Teclado comum · Hall Effect só no Chrome/Edge');
