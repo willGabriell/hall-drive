@@ -11,7 +11,8 @@ import { createCarSounds } from './sounds';
 import { createRadio } from './music';
 import { createSpeedLines } from './speedlines';
 import { analog, pressed, read } from './input';
-import { CAR_WID, player, requestShift, revRpm, SHIFT_REACH, updatePlayer } from './player';
+import { CAR_WID, player, requestShift, revRpm, setCar, SHIFT_REACH, updatePlayer } from './player';
+import { carById } from './cars';
 import { ROAD_HALF, SHOULDER, onShoulder } from './road';
 import { save, settings } from './settings';
 import { createQuality } from './quality';
@@ -35,6 +36,13 @@ function setMap(id: string) {
   save();
 }
 const cockpit = createCockpit(scene, camera, settings.color);
+function useCar(id: string) {
+  const model = carById(id);
+  setCar(model);
+  cockpit.setModel(model);
+  settings.car = model.id;
+}
+useCar(settings.car);
 const traffic = createTraffic(scene);
 traffic.setNight(!!world.map.night);
 
@@ -87,6 +95,10 @@ const menu = createMenu({
   onPaint(hex) {
     cockpit.setColor(hex);
     settings.color = hex;
+    save();
+  },
+  onCar(id) {
+    useCar(id);
     save();
   },
   onAudio: audio.apply,
@@ -149,6 +161,7 @@ function render(alpha: number, frameDt: number) {
   radio.setSpeed(state === 'driving' ? player.speed : 0);
   carSounds.update({
     rpm: state === 'menu' ? revRpm(rev) : player.rpm,
+    pulses: carById(settings.car).pulses,
     throttle: rev,
     speed: player.speed,
     onShoulder: onShoulder(player.x),

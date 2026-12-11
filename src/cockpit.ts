@@ -4,13 +4,14 @@ import { curveAt } from './track';
 import { MIRROR_RANGE } from './traffic';
 import { beam, mergeAll, prism } from './mesh';
 import { createArms } from './arms';
+import { CARS, type CarModel } from './cars';
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
   new THREE.BoxGeometry(w, h, d).rotateZ(rz).rotateX(rx).rotateY(ry).translate(x, y, z);
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 const EYE_X = -0.35; // driver seat on the left
-const EYE_Y = 1.2;
+
 const FOV = 70;
 const FOV_BOOST = 14; // extra degrees at speed: sells the velocity
 
@@ -18,19 +19,25 @@ const FOV_BOOST = 14; // extra degrees at speed: sells the velocity
  * Hood: a cross-section (fender crowns, a crease, a low center bulge) run forward, dropping and
  * narrowing toward the nose so it reads as a curved panel, not a plank.
  */
-function hood() {
+function hood(len: number, drop: number, pts?: [number, number][]) {
   const half: [number, number][] = [[0.88, 0], [0.88, 0.07], [0.8, 0.12], [0.63, 0.1], [0.56, 0.06], [0.2, 0.08], [0, 0.095]];
-  const pts = [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y] as [number, number])];
-  const LEN = 1.9;
-  const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: LEN, bevelEnabled: false, steps: 4 });
-  g.translate(0, 0.72, -1.0 - LEN);
+  pts ??= [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y] as [number, number])];
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: len, bevelEnabled: false, steps: 6 });
+  g.translate(0, 0.72, -1.0 - len);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
-    const t = (-1.0 - p.getZ(i)) / LEN; // 0 at the windshield, 1 at the nose
-    p.setY(i, p.getY(i) - 0.05 * t - 0.1 * t * t);
+    const t = (-1.0 - p.getZ(i)) / len; // 0 at the windshield, 1 at the nose
+    p.setY(i, p.getY(i) - 0.05 * t - drop * t * t);
     p.setX(i, p.getX(i) * (1 - 0.06 * t));
   }
   return g;
+}
+
+/** Twin stripes riding just above the hood's center bulge, bent the same way. */
+function stripes(len: number, drop: number) {
+  const y = (x: number) => 0.095 - 0.075 * Math.abs(x) + 0.004; // the hood's top near the center
+  const band = (x0: number, x1: number): [number, number][] => [[x0, y(x0)], [x1, y(x1)], [x1, y(x1) - 0.006], [x0, y(x0) - 0.006]];
+  return mergeAll([hood(len, drop, band(0.07, 0.17)), hood(len, drop, band(-0.17, -0.07))]);
 }
 
 /** The H pattern as printed on the knob: 1 3 5 over 2 4 R, joined by the gate. */
@@ -63,6 +70,8 @@ function shiftPattern() {
 
 /** Low poly cockpit around the camera. Car-local axes: -z is forward. */
 export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamera, bodyColor: number) {
+  let model: CarModel = CARS[0];
+  let eyeY = model.eyeY;
   const flat = { flatShading: true };
   const body = new THREE.MeshLambertMaterial({ color: bodyColor, ...flat });
   const dark = new THREE.MeshLambertMaterial({ color: 0x4a4350, ...flat }); // dash, pillars
@@ -74,7 +83,7 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   const car = new THREE.Group();
   scene.add(car);
   car.add(camera);
-  camera.position.set(EYE_X, EYE_Y, 0.2);
+  camera.position.set(EYE_X, eyeY, 0.2);
   camera.rotation.order = 'YXZ';
   const add = (parts: THREE.BufferGeometry[], mat: THREE.Material) => car.add(new THREE.Mesh(mergeAll(parts), mat));
 
@@ -128,7 +137,12 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   car.add(radioFace);
 
   // Paint you can see from the seat: hood, the strip along the dash and the door tops.
-  add([hood(), box(1.75, 0.03, 0.05, 0, 0.8, -0.56), box(0.04, 0.06, 1.95, -0.995, 0.955, -0.05), box(0.04, 0.06, 1.95, 0.995, 0.955, -0.05)], body);
+  add([box(1.75, 0.03, 0.05, 0, 0.8, -0.56), box(0.04, 0.06, 1.95, -0.995, 0.955, -0.05), box(0.04, 0.06, 1.95, 0.995, 0.955, -0.05)], body);
+  // Hood and stripes swap with the car model.
+  const hoodMesh = new THREE.Mesh(hood(model.hood.len, model.hood.drop), body);
+  const stripeMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+  const stripeMesh = new THREE.Mesh(new THREE.BufferGeometry(), stripeMat);
+  car.add(hoodMesh, stripeMesh);
 
   // Wipers parked at the base of the glass, and the cowl they sit in.
   add(
@@ -260,6 +274,16 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
     setColor(hex: number) {
       body.color.setHex(hex);
     },
+    /** Seat height, hood and stripes of the chosen car. */
+    setModel(m: CarModel) {
+      model = m;
+      eyeY = m.eyeY;
+      hoodMesh.geometry.dispose();
+      hoodMesh.geometry = hood(m.hood.len, m.hood.drop);
+      stripeMesh.geometry.dispose();
+      stripeMesh.geometry = m.stripe === undefined ? new THREE.BufferGeometry() : stripes(m.hood.len, m.hood.drop);
+      if (m.stripe !== undefined) stripeMat.color.setHex(m.stripe);
+    },
     /**
      * shake: 0..1 trauma from collisions. look: 0 = road ahead, 1 = glancing down at the center
      * console. calm: reduce motion (no lean, glance or shake).
@@ -299,12 +323,12 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
       wheel.rotation.z = -steer * 1.6;
       arms.update({ wheelZ: wheel.rotation.z, shiftT, shiftDir, refused, calm, gear });
       dials[0].rotation.z = 2.2 - Math.min(1, speed / 50) * 4.4; // speed
-      dials[1].rotation.z = 2.2 - Math.min(1, rpm / 7000) * 4.4; // rpm
+      dials[1].rotation.z = 2.2 - Math.min(1, rpm / (model.red * 1.25)) * 4.4; // rpm, redline at 80% of the dial
 
       // Road texture under the tyres: tiny bumps scaled by speed (k).
       // Summed sines, not per-frame random: a shake, not static.
       camera.position.x = EYE_X + trauma * 0.05 * Math.sin(t * 37);
-      camera.position.y = EYE_Y + (Math.sin(s * 0.9) * 0.006 + Math.sin(s * 2.3) * 0.003) * k + trauma * 0.05 * Math.sin(t * 53 + 1);
+      camera.position.y = eyeY + (Math.sin(s * 0.9) * 0.006 + Math.sin(s * 2.3) * 0.003) * k + trauma * 0.05 * Math.sin(t * 53 + 1);
 
       const fov = FOV + FOV_BOOST * Math.min(1, speed / 40);
       if (Math.abs(camera.fov - fov) > 0.01) {

@@ -1,7 +1,7 @@
 import '@fontsource-variable/nunito';
 import type { GameState } from './hud';
 import { analog, board, connect, hidSupported, pressed } from './input';
-import { CARS, PAINTS } from './cars';
+import { CARS, PAINTS, carById } from './cars';
 import { MAPS, UPCOMING } from './maps';
 import { save, settings } from './settings';
 
@@ -43,6 +43,7 @@ export interface MenuOptions {
   onMap(id: string): void;
   onDensity(perKm: number): void;
   onPaint(hex: number): void;
+  onCar(id: string): void;
   /** volumes or mute changed (already saved in settings) */
   onAudio(): void;
   /** true once the browser allows sound */
@@ -51,10 +52,31 @@ export interface MenuOptions {
   sound(kind: 'tick' | 'pop', step?: number): void;
 }
 
-/** Carro: paint chips. The hood in front of you is the live preview. */
+/** Carro: model, paint chips and gearbox. The hood in front of you is the live preview. */
 function buildCarro(panel: HTMLElement, opts: MenuOptions) {
+  const models = el('div', 'gearbox', panel);
+  models.setAttribute('role', 'radiogroup');
+  models.setAttribute('aria-label', 'Modelo');
+  el('span', 'gearbox-name', models, 'Modelo');
+  const blurb = el('p', 'hint', panel);
+  const modelButtons = CARS.map((c, i) => {
+    const b = el('button', 'mute', models, c.label);
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.onclick = () => {
+      opts.onCar(c.id);
+      opts.sound('pop', i * 3);
+      showModel();
+    };
+    return { b, c };
+  });
+  const showModel = () => {
+    for (const { b, c } of modelButtons) b.setAttribute('aria-checked', String(c.id === settings.car));
+    blurb.textContent = carById(settings.car).blurb;
+  };
+  showModel();
+
   const head = el('div', 'paint-head', panel);
-  el('span', 'model', head, CARS.find((c) => c.id === settings.car)?.label ?? CARS[0].label);
   const paintName = el('span', 'paint-name', head);
 
   const chips = el('div', 'paints', panel);

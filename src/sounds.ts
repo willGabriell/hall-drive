@@ -10,6 +10,8 @@ export interface Nearby {
 
 export interface CarSoundInput {
   rpm: number;
+  /** firing pulses per revolution: 2 for a four, 3 for a six */
+  pulses: number;
   throttle: number; // 0..1
   speed: number; // m/s
   onShoulder: boolean;
@@ -119,7 +121,7 @@ export function createCarSounds(audio: Audio) {
     set = (i) => {
       const t = ctx.currentTime;
       const on = i.active ? 1 : 0;
-      const firing = (i.rpm / 60) * 2; // 4 cylinders, 4-stroke: 2 pulses per revolution
+      const firing = (i.rpm / 60) * i.pulses; // 4-stroke: half the cylinders fire each revolution
       saw.frequency.setTargetAtTime(firing, t, SMOOTH);
       sub.frequency.setTargetAtTime(firing / 2, t, SMOOTH);
       tone.frequency.setTargetAtTime(320 + i.throttle * 1300 + i.rpm * 0.12, t, SMOOTH);
