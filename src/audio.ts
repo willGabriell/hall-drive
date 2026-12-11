@@ -44,9 +44,12 @@ export function createAudio() {
   function apply() {
     if (!buses) return;
     const t = buses.ctx.currentTime;
-    master.gain.setTargetAtTime(settings.muted ? 0 : settings.master, t, SMOOTH);
-    buses.sfx.gain.setTargetAtTime(settings.sfx, t, SMOOTH);
-    buses.music.gain.setTargetAtTime(settings.music * 0.7, t, SMOOTH); // music sits under the car
+    // Sliders are squared: loudness is heard on a log scale, so a linear gain would put most
+    // of the audible change in the bottom fifth of the travel.
+    const sq = (v: number) => v * v;
+    master.gain.setTargetAtTime(settings.muted ? 0 : sq(settings.master), t, SMOOTH);
+    buses.sfx.gain.setTargetAtTime(sq(settings.sfx), t, SMOOTH);
+    buses.music.gain.setTargetAtTime(sq(settings.music) * 0.7, t, SMOOTH); // music sits under the car
   }
 
   /** A soft triangle note with a quick attack and gentle tail. */

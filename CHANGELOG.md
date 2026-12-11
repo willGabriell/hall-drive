@@ -20,6 +20,9 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Retrovisor funcionando: câmera traseira em textura 256×64, espelhada, renderizada a cada 2 frames (≤ 0,24 ms). O tráfego de trás agora surge e some a mais de 170 m, fora do alcance do espelho.
 - Céu em camadas pintadas: halo em dois anéis ao redor do sol, nuvens em faixas longas e três cristas de morros distantes cuja cor desbota rumo ao horizonte. Névoa da floresta mais distante (90–470 m) para o fundo aparecer entre as árvores.
 
+### Corrigido
+- Sliders de volume agora aplicam o ganho ao quadrado: antes, quase toda a mudança audível ficava no quinto inferior do curso.
+
 ## [0.1.0] - 2026-12-11
 
 Primeira versão jogável: um mapa, tráfego, menu inicial e áudio, tudo no navegador.
