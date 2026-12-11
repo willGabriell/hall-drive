@@ -30,11 +30,13 @@ let world = createWorld(scene, mapById(settings.map), player.s);
 function setMap(id: string) {
   world.dispose();
   world = createWorld(scene, mapById(id), player.s);
+  traffic.setNight(!!world.map.night);
   settings.map = world.map.id;
   save();
 }
 const cockpit = createCockpit(scene, camera, settings.color);
 const traffic = createTraffic(scene);
+traffic.setNight(!!world.map.night);
 
 // menu: parked on the shoulder, world alive, no controls. driving <-> paused via P.
 let state: GameState = 'menu';

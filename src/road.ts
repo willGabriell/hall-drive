@@ -22,6 +22,15 @@ const MEDIAN = 0.6; // between our left lane edge and theirs: the double yellow 
 export const ROAD_LEFT = ROAD_HALF + MEDIAN + ONCOMING * LANE_W;
 /** Center x of oncoming lane i (0 = next to the yellow line). */
 export const oncomingX = (i: number) => -ROAD_HALF - MEDIAN - LANE_W / 2 - i * LANE_W;
+const LEDGE = 3; // elevated roads: m of walkway past the shoulder before the drop
+
+/** Ground height beside the road at x: the gentle valley, or the drop beside an elevated road. */
+export function groundY(map: GameMap, x: number) {
+  const d = away(x);
+  if (map.elevated && d > ROAD_HALF + SHOULDER + LEDGE) return -map.elevated.drop;
+  return liftAt(d);
+}
+
 /** Off the asphalt, on either shoulder. */
 export const onShoulder = (x: number) => x > ROAD_HALF || x < -ROAD_LEFT;
 /** Distance from the road as if it were symmetric: the left side measures from its own edge. */
@@ -138,19 +147,28 @@ function buildChunk(s0: number, map: GameMap) {
   for (let i = 1; i < ONCOMING; i++) dashed(oncomingX(i) + LANE_W / 2);
   const mid = -ROAD_HALF - MEDIAN / 2; // double yellow: no crossing
   const center = mergeGeometries([ribbon(across(mid + 0.08, LINE_W), s0, CHUNK), ribbon(across(mid - 0.08 - LINE_W, LINE_W), s0, CHUNK)]);
-  const out = [edge, edge + 6, edge + 20, edge + 50, edge + 100, edge + GROUND_W];
+  const out = [edge, edge + LEDGE, edge + LEDGE + 0.05, edge + 6, edge + 20, edge + 50, edge + 100, edge + GROUND_W];
   const outL = out.map((d) => -(d + edgeL - edge)).reverse();
+  const ground_ = (x: number) => groundY(map, x);
+  // Elevated: a concrete wall on each edge. Same strip trick as the ground: x barely steps,
+  // y jumps, so the cross-section stands up.
+  const WALL_H = 1.1;
+  const wallAt = (x0: number) => {
+    const xs = [x0, x0 + 0.01, x0 + 0.3, x0 + 0.31];
+    return ribbon(xs, s0, CHUNK, (x) => (x > x0 + 0.005 && x < x0 + 0.305 ? WALL_H : 0));
+  };
+  const wall = map.elevated ? mergeGeometries([wallAt(-edgeL - 0.31), wallAt(edge)]) : new THREE.BufferGeometry();
   const cliff = edge + 9; // sea maps: a short grassy verge, then straight down below the sea
   const ground = mergeGeometries([
-    ribbon(outL, s0, CHUNK, (x) => liftAt(away(x))),
+    ribbon(outL, s0, CHUNK, ground_),
     map.sea === undefined
-      ? ribbon(out, s0, CHUNK, true)
+      ? ribbon(out, s0, CHUNK, ground_)
       : ribbon([edge, edge + 5, cliff, cliff + 1.5], s0, CHUNK, (x) => (x > cliff ? -30 : liftAt(x))),
   ]);
-  return { asphalt, shoulders, lines: mergeGeometries(lines), center, ground, furniture: furniture(s0) };
+  return { asphalt, shoulders, lines: mergeGeometries(lines), center, ground, wall, furniture: furniture(s0) };
 }
 
-type Part = 'asphalt' | 'shoulders' | 'lines' | 'center' | 'ground' | 'furniture';
+type Part = 'asphalt' | 'shoulders' | 'lines' | 'center' | 'ground' | 'wall' | 'furniture';
 
 export function createRoad(parent: THREE.Object3D, map: GameMap) {
   const mats: Record<Part, THREE.Material> = {
@@ -159,9 +177,10 @@ export function createRoad(parent: THREE.Object3D, map: GameMap) {
     lines: flat(map.lines, 2),
     center: flat(YELLOW, 2),
     ground: new THREE.MeshLambertMaterial({ color: map.ground }),
+    wall: new THREE.MeshLambertMaterial({ color: map.elevated?.wall ?? 0, flatShading: true }),
     furniture: vertexColored(),
   };
-  const parts: Part[] = ['asphalt', 'shoulders', 'lines', 'center', 'ground', 'furniture'];
+  const parts: Part[] = ['asphalt', 'shoulders', 'lines', 'center', 'ground', 'wall', 'furniture'];
 
   // Each chunk owns its geometry, rebuilt for its new stretch of road when it recycles.
   const chunks = Array.from({ length: CHUNKS }, () => {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameMap } from './maps/map';
-import { createRoad } from './road';
+import { additive, fade } from './mesh';
+import { createRoad, place } from './road';
 import { createScenery, createSky } from './scenery';
 import { frameAt, rebase, resetTrack } from './track';
 
@@ -16,6 +17,12 @@ export function createWorld(scene: THREE.Scene, map: GameMap, s: number) {
   const sky = createSky(root, map);
   const road = createRoad(root, map);
   const scenery = createScenery(root, map);
+  // Our headlights at night: a soft beam on the road ahead. Lives in the scene, not the root,
+  // because it's placed every frame (the root's baked geometry gets shifted on rebase).
+  const beam = map.night
+    ? new THREE.Mesh(new THREE.PlaneGeometry(7, 38).rotateX(Math.PI / 2).translate(0, 0.06, -22), additive(0xfff0c8, 0.14, fade('linear')))
+    : null;
+  if (beam) scene.add(beam);
 
   return {
     map,
@@ -39,9 +46,15 @@ export function createWorld(scene: THREE.Scene, map: GameMap, s: number) {
       road.update(s);
       scenery.update(s);
       sky.update(s, x);
+      if (beam) place(beam, s, x);
     },
     dispose() {
       scene.remove(root);
+      if (beam) {
+        scene.remove(beam);
+        beam.geometry.dispose();
+        (beam.material as THREE.Material).dispose();
+      }
       root.traverse((o) => {
         if (o instanceof THREE.InstancedMesh) o.dispose(); // its geometry is owned by the map module, reused next time
         else if (o instanceof THREE.Mesh) o.geometry.dispose();

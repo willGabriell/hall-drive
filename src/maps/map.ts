@@ -7,6 +7,10 @@ export interface PropPart {
   colors: number[];
   /** unlit, so it reads as light (neon, lit windows) whatever the sun does */
   glow?: boolean;
+  /** unlit and textured (window grids, neon glyphs); instance colors tint the texture */
+  map?: THREE.Texture;
+  /** adds light onto what's behind it (light pools on the road); black adds nothing */
+  additive?: boolean;
 }
 
 /** Scenery scattered beside the road. All parts of one instance share its transform. */
@@ -18,6 +22,8 @@ export interface Prop {
   near: number;
   far: number;
   scale: [number, number];
+  /** faces the road instead of a random turn: local +x points at the road (lamps, billboards) */
+  face?: boolean;
 }
 
 /** A map is data: palette, light, sky and scenery. Logic stays in the engine files. */
@@ -40,6 +46,10 @@ export interface GameMap {
   sun: { color: number; intensity: number; dir: [number, number, number] };
   /** silhouette of the distant ridges painted on the sky: rolling hills (default) or flat-topped mesas */
   skyline?: 'hills' | 'mesas' | 'city';
+  /** night: stars and a moon, headlights on, tail lights lit, wet reflections under traffic */
+  night?: boolean;
+  /** elevated expressway: a wall on each edge, then the ground falls `drop` m to the city below */
+  elevated?: { drop: number; wall: number };
   /** sea color: the right side drops off a cliff into the sea, and props stay on the left */
   sea?: number;
   props: Prop[];

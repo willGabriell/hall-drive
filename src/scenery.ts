@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameMap } from './maps/map';
-import { ROAD_HALF, ROAD_LEFT, SHOULDER, away, place } from './road';
-import { liftAt, toWorld } from './track';
+import { ROAD_HALF, ROAD_LEFT, SHOULDER, groundY, place } from './road';
+import { toWorld } from './track';
 
 const TILE = 60; // m of road per scenery tile
 const TILES = 8; // 480 m, past the fog
@@ -24,13 +24,25 @@ export function createScenery(parent: THREE.Object3D, map: GameMap) {
   const pos = new THREE.Vector3();
   const scl = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
+  const turn = new THREE.Quaternion();
   const color = new THREE.Color();
   const dummy = new THREE.Object3D(); // road-space -> world via place()
 
   const kinds = map.props.map((prop) => {
     const count = prop.perTile * TILES;
     const meshes = prop.parts.map((part) => {
-      const im = new THREE.InstancedMesh(part.geo, part.glow ? glow : material, count);
+      const mat =
+        part.map || part.additive
+          ? new THREE.MeshBasicMaterial({
+              map: part.map ?? null,
+              transparent: !!part.additive,
+              blending: part.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+              depthWrite: !part.additive,
+            })
+          : part.glow
+            ? glow
+            : material;
+      const im = new THREE.InstancedMesh(part.geo, mat, count);
       im.frustumCulled = false; // instances span the whole road; the box of the base geometry lies
       parent.add(im);
       return im;
@@ -47,9 +59,10 @@ export function createScenery(parent: THREE.Object3D, map: GameMap) {
         const t = Math.random();
         const x = side * ((side < 0 ? edgeL : edge) + prop.near + (prop.far - prop.near) * t * t); // denser near the road
         const s = s0 + Math.random() * TILE;
-        place(dummy, s, x, liftAt(away(x)));
+        place(dummy, s, x, groundY(map, x));
         pos.copy(dummy.position);
-        q.setFromAxisAngle(up, Math.random() * Math.PI * 2);
+        if (prop.face) q.copy(dummy.quaternion).multiply(turn.setFromAxisAngle(up, side > 0 ? Math.PI : 0)); // local +x toward the road
+        else q.setFromAxisAngle(up, Math.random() * Math.PI * 2);
         const size = rand(prop.scale[0], prop.scale[1]);
         scl.set(size, size * rand(0.85, 1.15), size);
         m.compose(pos, q, scl);
@@ -101,9 +114,10 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
   dome.renderOrder = -1;
 
   const sunDir = new THREE.Vector3(...map.sun.dir).normalize();
+  const night = !!map.night;
   const sun = new THREE.Mesh(
-    new THREE.CircleGeometry(38, 20),
-    new THREE.MeshBasicMaterial({ color: 0xfff0d0, fog: false, depthWrite: false }),
+    new THREE.CircleGeometry(night ? 16 : 38, 20), // at night: a small cool moon
+    new THREE.MeshBasicMaterial({ color: night ? 0xeef0ff : 0xfff0d0, fog: false, depthWrite: false }),
   );
   sun.position.copy(sunDir).multiplyScalar(R * 0.9);
   sun.lookAt(0, 0, 0);
@@ -115,14 +129,14 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
   const flatMat = (color: THREE.ColorRepresentation, opacity = 1) =>
     new THREE.MeshBasicMaterial({ color, fog: false, depthWrite: false, transparent: opacity < 1, opacity, side: THREE.DoubleSide });
   for (const [r, o] of [[80, 0.22], [130, 0.1]] as const) {
-    const halo = new THREE.Mesh(new THREE.CircleGeometry(r, 28), flatMat(0xfff0d0, o));
+    const halo = new THREE.Mesh(new THREE.CircleGeometry(night ? r * 0.5 : r, 28), flatMat(night ? 0xc8ccff : 0xfff0d0, night ? o * 0.5 : o));
     halo.position.copy(sunDir).multiplyScalar(R * 0.91);
     halo.lookAt(0, 0, 0);
     dome.add(halo);
   }
   const cloudColor = new THREE.Color(map.horizon).lerp(new THREE.Color(0xffffff), 0.55);
   for (let i = 0; i < 9; i++) {
-    const cloud = new THREE.Mesh(new THREE.CircleGeometry(1, 16), flatMat(cloudColor, 0.55));
+    const cloud = new THREE.Mesh(new THREE.CircleGeometry(1, 16), flatMat(cloudColor, night ? 0.12 : 0.55));
     const az = (i / 9) * Math.PI * 2 + Math.random() * 0.5;
     const el = 0.12 + Math.random() * 0.22;
     cloud.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(R * 0.88);
@@ -137,21 +151,26 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
     { radius: 720, height: 130, mix: 0.32, seed: 4.1 },
     { radius: 800, height: 175, mix: 0.16, seed: 8.3 },
   ].forEach((l, i) => {
-    const N = 120;
+    const N = map.skyline === 'city' ? 360 : 120; // city: narrower towers
     const pos: number[] = [];
-    for (let k = 0; k <= N; k++) {
-      const a = (k / N) * Math.PI * 2;
+    const heightAt = (a: number) => {
+      const k = Math.floor((a / (Math.PI * 2)) * N);
       const n = 0.55 + 0.25 * Math.sin(a * 3 + l.seed) + 0.15 * Math.sin(a * 7 + l.seed * 2) + 0.05 * Math.sin(a * 17 + l.seed * 3);
       // mesas: the same noise snapped to two levels, so tops come out flat with steep sides.
       // city: a random tower height per pair of segments, on top of the same rolling base.
-      const tower = (Math.sin(Math.floor(k / 2) * 12.9898 + l.seed) * 43758.5453) % 1;
-      const h =
+      const tower = Math.abs((Math.sin(Math.floor(k / 2) * 12.9898 + l.seed) * 43758.5453) % 1);
+      return (
         l.height *
         (map.skyline === 'mesas'
           ? n > 0.62 ? 0.85 + 0.05 * Math.sin(a * 5) : 0.18
           : map.skyline === 'city'
-            ? 0.25 + 0.6 * Math.abs(tower) * n
-            : n);
+            ? 0.12 + (tower > 0.85 ? 0.9 : 0.45) * tower * n
+            : n)
+      );
+    };
+    for (let k = 0; k <= N; k++) {
+      const a = (k / N) * Math.PI * 2;
+      const h = heightAt(a + 1e-6);
       const x = Math.sin(a) * l.radius;
       const z = -Math.cos(a) * l.radius;
       pos.push(x, -30, z, x, h, z);
@@ -164,7 +183,43 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
     const ridge = new THREE.Mesh(g, flatMat(landC.clone().lerp(horizonC, 1 - l.mix)));
     ridge.renderOrder = -1 + (3 - i) * 0.01; // far ridges first, near ones paint over them
     dome.add(ridge);
+    if (map.skyline === 'city' && night) {
+      // A sea of lights: windows and streets as dots on the ridge, fading with distance like the ridge.
+      const COUNT = [2600, 2000, 1400][i];
+      const pts: number[] = [];
+      const cols: number[] = [];
+      const warm = [0xffd28a, 0xfff1d6, 0xffb36b, 0xff7a6a, 0xbfe3ff].map((h) => new THREE.Color(h));
+      const c = new THREE.Color();
+      for (let j = 0; j < COUNT; j++) {
+        const a = Math.random() * Math.PI * 2;
+        const top = heightAt(a);
+        const y = -20 + (top + 18) * Math.random() ** 1.6; // denser low down: streets and lower floors
+        pts.push(Math.sin(a) * (l.radius - 1), y, -Math.cos(a) * (l.radius - 1));
+        c.copy(warm[Math.floor(Math.random() * warm.length)]).lerp(horizonC, 0.25 + (1 - l.mix) * 0.4);
+        cols.push(c.r, c.g, c.b);
+      }
+      const g2 = new THREE.BufferGeometry();
+      g2.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      g2.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      const lights = new THREE.Points(g2, new THREE.PointsMaterial({ size: [2.6, 2, 1.6][i], sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false }));
+      lights.renderOrder = ridge.renderOrder + 0.001;
+      dome.add(lights);
+    }
   });
+  if (night) {
+    // Stars: faint dots high on the dome, none near the glow of the city.
+    const pts: number[] = [];
+    for (let j = 0; j < 700; j++) {
+      const az = Math.random() * Math.PI * 2;
+      const el = 0.25 + Math.random() * 1.3;
+      pts.push(Math.sin(az) * Math.cos(el) * R * 0.95, Math.sin(el) * R * 0.95, -Math.cos(az) * Math.cos(el) * R * 0.95);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdcd8ff, size: 1.6, sizeAttenuation: false, fog: false, depthWrite: false, transparent: true, opacity: 0.75 }));
+    stars.renderOrder = -1 + 0.005;
+    dome.add(stars);
+  }
   // Sea: a wide disc at a fixed height, riding with the dome but not with the hills.
   const SEA_Y = -10;
   const sea =

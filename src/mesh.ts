@@ -51,3 +51,28 @@ export function beam(a: THREE.Vector3, b: THREE.Vector3, w: number, h: number) {
 
 /** One material for every vertex-colored low poly object. */
 export const vertexColored = () => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+
+/**
+ * White fading to black: linear (bright at the top of the texture, v = 1) or radial (bright in the
+ * middle). Used with additive blending, so black adds nothing: light pools, beams, wet reflections.
+ */
+const fades: Record<string, THREE.Texture> = {};
+export function fade(kind: 'linear' | 'radial') {
+  if (fades[kind]) return fades[kind];
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = kind === 'radial' ? g.createRadialGradient(32, 32, 0, 32, 32, 32) : g.createLinearGradient(0, 0, 0, 64);
+  grad.addColorStop(0, '#fff');
+  grad.addColorStop(0.35, '#888');
+  grad.addColorStop(1, '#000');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (fades[kind] = t);
+}
+
+/** Unlit light that adds onto what's behind it (pools, beams, reflections). */
+export const additive = (color: number, opacity: number, map: THREE.Texture) =>
+  new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });

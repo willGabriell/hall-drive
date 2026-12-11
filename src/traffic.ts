@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LANES, LANE_W, ONCOMING, laneX, oncomingX, place } from './road';
-import { boxAt, merge, paint, prism, tuck, vertexColored } from './mesh';
+import { additive, boxAt, fade, merge, paint, prism, tuck, vertexColored } from './mesh';
 import { player, CAR_LEN, CAR_WID } from './player';
 
 // ---- vehicle look -------------------------------------------------------
@@ -11,6 +11,12 @@ const BODY = vertexColored();
 const TAIL_OFF = new THREE.MeshLambertMaterial({ color: 0x8a2a2a });
 const TAIL_ON = new THREE.MeshBasicMaterial({ color: 0xff4a3a });
 const BLINK = new THREE.MeshBasicMaterial({ color: 0xffb02e });
+// Night: lit tails, headlights, a beam on the road ahead and long reflections on wet asphalt.
+const TAIL_NIGHT = new THREE.MeshBasicMaterial({ color: 0xc8342a });
+const HEAD = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
+const BEAM = additive(0xfff0c8, 0.22, fade('linear'));
+const RED_WET = additive(0xff3a2a, 0.5, fade('linear'));
+const WHITE_WET = additive(0xfff0c8, 0.3, fade('linear'));
 const GLASS = 0x4b5a6a;
 const TYRE = 0x2e2a30;
 const SHADOW = 0x3f3b45; // a touch darker than asphalt: reads as contact shadow, no shadow map
@@ -98,6 +104,8 @@ interface Kind {
   /** lanes it may drive in (0 = leftmost) */
   lanes: number[];
   tailY: number;
+  /** headlamp center: x from the middle, height */
+  lamp: [number, number];
   /** tail lamp size, m; default 0.42 × 0.16 */
   tail?: [number, number];
   /** body parts in vehicle space (-z forward), centered on the footprint */
@@ -110,7 +118,7 @@ function tails(kind: Kind) {
 }
 
 const sedan: Kind = {
-  len: 4.3, wid: 1.8, vMin: 22, vMax: 30, lanes: [0, 1, 2], tailY: 0.78,
+  len: 4.3, wid: 1.8, vMin: 22, vMax: 30, lanes: [0, 1, 2], tailY: 0.78, lamp: [0.6, 0.66],
   parts: (c) => [
     lower([[-2.12, 0.3], [-2.15, 0.56], [-2.05, 0.72], [-1.5, 0.83], [-0.75, 0.9], [1.5, 0.95], [2.08, 0.93], [2.15, 0.76], [2.12, 0.3]], [-1.38, 1.38], 0.34, 1.8, c),
     ...cabin(1.8, [[-0.78, 0.88], [-0.05, 1.42], [0.9, 1.42], [1.55, 0.93]], c),
@@ -119,7 +127,7 @@ const sedan: Kind = {
   ],
 };
 const wagon: Kind = {
-  len: 4.6, wid: 1.8, vMin: 21, vMax: 28, lanes: [0, 1, 2], tailY: 0.86, tail: [0.24, 0.3],
+  len: 4.6, wid: 1.8, vMin: 21, vMax: 28, lanes: [0, 1, 2], tailY: 0.86, tail: [0.24, 0.3], lamp: [0.6, 0.66],
   parts: (c) => [
     lower([[-2.27, 0.3], [-2.3, 0.56], [-2.2, 0.72], [-1.6, 0.83], [-0.85, 0.9], [2.22, 0.95], [2.3, 0.8], [2.27, 0.3]], [-1.5, 1.5], 0.34, 1.8, c),
     ...cabin(1.8, [[-0.88, 0.88], [-0.12, 1.45], [2.08, 1.45], [2.26, 0.93]], c, 0.12),
@@ -130,7 +138,7 @@ const wagon: Kind = {
   ],
 };
 const van: Kind = {
-  len: 4.9, wid: 1.95, vMin: 20, vMax: 26, lanes: [1, 2], tailY: 1.0, tail: [0.2, 0.5],
+  len: 4.9, wid: 1.95, vMin: 20, vMax: 26, lanes: [1, 2], tailY: 1.0, tail: [0.2, 0.5], lamp: [0.675, 0.72],
   parts: (c) => {
     const T = (g: THREE.BufferGeometry) => tuck(g, 1.05, 2.05, 0.08);
     return [
@@ -148,7 +156,7 @@ const van: Kind = {
   },
 };
 const pickup: Kind = {
-  len: 5.2, wid: 1.9, vMin: 21, vMax: 28, lanes: [0, 1, 2], tailY: 0.9, tail: [0.22, 0.32],
+  len: 5.2, wid: 1.9, vMin: 21, vMax: 28, lanes: [0, 1, 2], tailY: 0.9, tail: [0.22, 0.32], lamp: [0.65, 0.78],
   parts: (c) => [
     lower([[-2.57, 0.34], [-2.6, 0.65], [-2.5, 0.9], [-1.9, 1.0], [-1.0, 1.05], [2.55, 1.08], [2.6, 0.95], [2.57, 0.34]], [-1.7, 1.7], 0.38, 1.9, c),
     ...cabin(1.9, [[-1.0, 1.03], [-0.5, 1.66], [0.3, 1.66], [0.42, 1.04]], c, 0.12),
@@ -161,7 +169,7 @@ const pickup: Kind = {
 };
 const TRAILER = 0xefe6d8;
 const truck: Kind = {
-  len: 12, wid: 2.5, vMin: 17, vMax: 22, lanes: [1, 2], tailY: 0.95, tail: [0.3, 0.14], // trucks keep right
+  len: 12, wid: 2.5, vMin: 17, vMax: 22, lanes: [1, 2], tailY: 0.95, tail: [0.3, 0.14], lamp: [0.95, 0.75], // trucks keep right
   parts: (c) => {
     const ribs: THREE.BufferGeometry[] = [];
     for (let z = -2.6; z < 5.9; z += 1.06) ribs.push(boxAt(2.54, 2.8, 0.06, 0, 2.15, z, TRIM));
@@ -209,7 +217,22 @@ function build(kind: Kind, color: number) {
   group.add(new THREE.Mesh(merge([shadow(kind.wid, kind.len), ...kind.parts(color)]), BODY));
   const tl = new THREE.Mesh(tails(kind), TAIL_OFF);
   group.add(tl);
-  return { group, tail: tl, blinkers };
+
+  // Night set, hidden by day. Flat strips on the road, -z forward: v = 1 sits at the lamp end.
+  const night = new THREE.Group();
+  night.visible = false;
+  const f = -kind.len / 2;
+  const r = kind.len / 2;
+  const [lx, ly] = kind.lamp;
+  night.add(new THREE.Mesh(merge([-1, 1].map((s) => boxAt(0.38, 0.15, 0.06, s * lx, ly, f - 0.03, 0xffffff))), HEAD));
+  const strip = (w: number, len: number, x: number, z0: number, ahead: boolean) =>
+    new THREE.PlaneGeometry(w, len).rotateX(ahead ? Math.PI / 2 : -Math.PI / 2).translate(x, 0.05, ahead ? z0 - len / 2 : z0 + len / 2);
+  const beam = new THREE.Mesh(strip(kind.wid + 1.6, 16, 0, f, true), BEAM);
+  const headWet = new THREE.Mesh(merge([-1, 1].map((s) => strip(0.45, 9, s * lx, f, true))), WHITE_WET);
+  const tailWet = new THREE.Mesh(merge([-1, 1].map((s) => strip(0.4, 7, s * (kind.wid / 2 - 0.27), r, false))), RED_WET);
+  night.add(beam, headWet, tailWet);
+  group.add(night);
+  return { group, tail: tl, blinkers, night, beam };
 }
 
 const PALETTE = [0xe07a5f, 0xf2cc8f, 0x81b29a, 0x3d405b, 0xf4f1de, 0x6d9dc5, 0xb56576];
@@ -221,6 +244,8 @@ interface Vehicle {
   kind: Kind;
   group: THREE.Group;
   tail: THREE.Mesh;
+  night: THREE.Group;
+  beam: THREE.Mesh;
   active: boolean;
   lane: number;
   s: number;
@@ -288,11 +313,11 @@ const ONCOMING_SHARE = 0.7; // oncoming vehicles per km, as a share of the chose
 export function createTraffic(scene: THREE.Scene) {
   const make = (i: number, colorStep: number): Vehicle => {
     const kind = i % TRUCK_EVERY === TRUCK_EVERY - 1 ? TRUCK : CARS[(i - Math.floor(i / TRUCK_EVERY)) % CARS.length]; // count cars only, or the truck slot always eats the pickup
-    const { group, tail, blinkers } = build(kind, PALETTE[(i * colorStep) % PALETTE.length]); // trucks don't all share a color
+    const { group, tail, blinkers, night, beam } = build(kind, PALETTE[(i * colorStep) % PALETTE.length]); // trucks don't all share a color
     group.visible = false;
     scene.add(group);
     return {
-      kind, group, tail, blinkers, active: false, lane: 0, s: 0, ps: 0, speed: 0, target: 0, braking: false,
+      kind, group, tail, blinkers, night, beam, active: false, lane: 0, s: 0, ps: 0, speed: 0, target: 0, braking: false,
       x: 0, px: 0, blink: 0, blinkT: 0, wantLane: 0, patience: 0, voice: 0.8 + Math.random() * 0.45,
     };
   };
@@ -365,6 +390,7 @@ export function createTraffic(scene: THREE.Scene) {
 
   /** vehicles per km, all lanes together */
   let density = 20;
+  let isNight = false;
   let filled = false;
 
   /**
@@ -459,6 +485,12 @@ export function createTraffic(scene: THREE.Scene) {
   return {
     setDensity(perKm: number) {
       density = perKm;
+    },
+
+    /** Lights on for night maps. */
+    setNight(on: boolean) {
+      isNight = on;
+      for (const v of [...pool, ...oncoming]) v.night.visible = on;
     },
 
     update(dt: number) {
@@ -609,7 +641,7 @@ export function createTraffic(scene: THREE.Scene) {
         if (!v.active) continue;
         place(v.group, v.ps + (v.s - v.ps) * alpha, v.px + (v.x - v.px) * alpha);
         v.group.rotation.y -= (v.x - v.px) * 3; // nose turns into the lane change
-        v.tail.material = v.braking ? TAIL_ON : TAIL_OFF;
+        v.tail.material = v.braking ? TAIL_ON : isNight ? TAIL_NIGHT : TAIL_OFF;
         const on = blinkOn();
         v.blinkers[0].visible = on && v.blink === -1;
         v.blinkers[1].visible = on && v.blink === 1;
@@ -618,7 +650,7 @@ export function createTraffic(scene: THREE.Scene) {
         if (!v.active) continue;
         place(v.group, v.ps + (v.s - v.ps) * alpha, v.x);
         v.group.rotation.y += Math.PI; // facing us
-        v.tail.material = v.braking ? TAIL_ON : TAIL_OFF;
+        v.tail.material = v.braking ? TAIL_ON : isNight ? TAIL_NIGHT : TAIL_OFF;
       }
     },
   };
