@@ -150,6 +150,28 @@ button { font-family: var(--font); }
 .traffic-value { color: var(--ink-soft); font-weight: 700; font-variant-numeric: tabular-nums; }
 .traffic input { width: 100%; margin: 0; }
 
+/* Carro */
+.paint-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.model { font-size: 17px; font-weight: 900; letter-spacing: -0.01em; }
+.paint-name { color: var(--ink-soft); font-weight: 700; }
+.paints { display: flex; flex-wrap: wrap; gap: 12px; }
+.paint {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paint);
+  /* faceted like the low poly hood: a lit face top-left, a shaded face bottom-right */
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0 45%, rgba(0, 0, 0, 0.14) 45%);
+  box-shadow: inset 0 0 0 1px rgba(61, 51, 64, 0.18), 0 3px 8px rgba(61, 51, 64, 0.18);
+  cursor: pointer;
+  transition: transform 160ms var(--out), box-shadow 160ms ease-out;
+}
+.paint:hover { transform: scale(1.08); }
+.paint[aria-checked='true'] { box-shadow: inset 0 0 0 1px rgba(61, 51, 64, 0.18), 0 0 0 3px var(--screen), 0 0 0 5px var(--ink); }
+.hint { margin: 14px 0 0; color: var(--ink-soft); font-size: 12.5px; font-weight: 600; }
+
 .foot { display: flex; align-items: center; gap: 14px; padding-top: 12px; border-top: 1px solid rgba(61, 51, 64, 0.12); }
 .controls { margin: 0 auto 0 0; color: var(--ink-soft); font-size: 12px; font-weight: 700; line-height: 1.9; }
 

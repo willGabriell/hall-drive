@@ -1,6 +1,7 @@
 import '@fontsource-variable/nunito';
 import type { GameState } from './hud';
 import { analog, board, connect, hidSupported, pressed } from './input';
+import { CARS, PAINTS } from './cars';
 import { MAPS, UPCOMING } from './maps';
 import { settings } from './settings';
 
@@ -30,6 +31,37 @@ export interface MenuOptions {
   onGo(): void;
   onMap(id: string): void;
   onDensity(perKm: number): void;
+  onPaint(hex: number): void;
+}
+
+/** Carro: paint chips. The hood in front of you is the live preview. */
+function buildCarro(panel: HTMLElement, opts: MenuOptions) {
+  const head = el('div', 'paint-head', panel);
+  el('span', 'model', head, CARS.find((c) => c.id === settings.car)?.label ?? CARS[0].label);
+  const paintName = el('span', 'paint-name', head);
+
+  const chips = el('div', 'paints', panel);
+  chips.setAttribute('role', 'radiogroup');
+  chips.setAttribute('aria-label', 'Pintura');
+  const buttons = PAINTS.map((p) => {
+    const b = el('button', 'paint', chips);
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-label', p.name);
+    b.title = p.name;
+    b.style.setProperty('--paint', css(p.hex));
+    b.onclick = () => {
+      opts.onPaint(p.hex);
+      mark();
+    };
+    return { b, p };
+  });
+  const mark = () => {
+    for (const { b, p } of buttons) b.setAttribute('aria-checked', String(p.hex === settings.color));
+    paintName.textContent = PAINTS.find((p) => p.hex === settings.color)?.name ?? '';
+  };
+  mark();
+  el('p', 'hint', panel, 'O capô à sua frente mostra a cor na hora.');
 }
 
 const css = (hex: number) => `#${hex.toString(16).padStart(6, '0')}`;
@@ -132,6 +164,7 @@ export function createMenu(opts: MenuOptions) {
   }
 
   const destino = buildDestino(panels.destino, opts);
+  buildCarro(panels.carro, opts);
 
   let current = 0;
   function select(i: number) {

@@ -66,6 +66,11 @@ const menu = createMenu({
     }
   },
   onDensity: setDensity,
+  onPaint(hex) {
+    cockpit.setColor(hex);
+    settings.color = hex;
+    save();
+  },
 });
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let look = 1; // camera glances at the head unit while it's open

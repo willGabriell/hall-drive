@@ -48,6 +48,9 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   car.add(wheel);
 
   return {
+    setColor(hex: number) {
+      body.color.setHex(hex);
+    },
     /** shake: 0..1 from collisions. look: 0 = road ahead, 1 = glancing down at the center console. */
     update(s: number, x: number, speed: number, lateralVel: number, steer: number, shake: number, look: number) {
       camera.rotation.set(-0.17 * look, -0.26 * look, 0);
