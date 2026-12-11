@@ -26,3 +26,4 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Mapa forest (fim de tarde de outono): céu em gradiente com sol baixo à frente, fog na cor do horizonte, pinheiros, árvores alaranjadas, arbustos e pedras low poly.
 - Mapas viram dados (`src/maps/`): paleta, luz, céu e cenário; o motor só lê.
 - Cenário com InstancedMesh em tiles reciclados (poucas draw calls para centenas de árvores).
+- PRODUCT.md (público, propósito e restrições) e plano do menu inicial no PLAN.md.
