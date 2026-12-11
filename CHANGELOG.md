@@ -7,6 +7,26 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 
 ## [Não lançado]
 
+### Adicionado
+
+#### Câmbio
+- Câmbio de 5 marchas de verdade: cada marcha tem força e alcance próprios, com curva de torque; o giro segue as rodas e a 1ª patina até 2600 rpm na saída. 0–100 km/h em 7,0 s, máxima ~160 km/h.
+- Automático (padrão) ou manual, na aba Carro. No manual, **E** sobe e **Q** desce, lidos por profundidade (funcionam no teclado comum e na placa Hall Effect). Redução que passaria do corte é recusada, sem estourar o motor.
+- Chip da marcha ao lado do velocímetro, maior e escuro no manual.
+- "Clunk" da alavanca quando a marcha entra; um mais fraco na redução recusada.
+
+#### Cockpit
+- Braços novos com IK de dois ossos (ombro, cotovelo, punho): mãos fechadas no aro, deslizando com o volante.
+- Alavanca em H com bola branca impressa "1 3 5 / 2 4 R": fica na posição da marcha atual e, na troca, a mão direita a leva até o neutro, atravessa a grade e encaixa na próxima. O torque some enquanto a mão está na alavanca.
+- Cabine fechada: colunas, travessa do teto e trilhos formam a moldura do para-brisa; capô curvo com vincos, palhetas, portas com forro e apoio de braço, painel com cobertura dos relógios (com marcações), saídas de ar, rádio aceso e quebra-sóis.
+- Retrovisores laterais com reflexo, reaproveitando a imagem do retrovisor central (sem render extra).
+
+#### Tráfego
+- Veículos remodelados a partir de perfis laterais: caixas de roda, cabine que afina para cima, vidros recuados com colunas, calotas, para-choques, faróis, grade, placa e lanternas por tipo. Van com portas traseiras, picape com caçamba aberta, caminhão com defletor, frisos no baú, barras de trava e para-barros. +4 draw calls no total.
+
+### Corrigido
+- A picape nunca aparecia no trânsito: a vaga do caminhão no pool sempre caía no índice dela.
+
 ## [0.2.0] - 2026-12-11
 
 Polimento inspirado no estudo do Quickdrive: estrada com curvas e relevo, cockpit e céu
