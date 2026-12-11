@@ -17,6 +17,7 @@ const HEAD = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
 const BEAM = additive(0xfff0c8, 0.22, fade('linear'));
 const RED_WET = additive(0xff3a2a, 0.5, fade('linear'));
 const WHITE_WET = additive(0xfff0c8, 0.3, fade('linear'));
+const HIGH_BEAM = additive(0xfff6e0, 0.45, fade('linear'));
 const GLASS = 0x4b5a6a;
 const TYRE = 0x2e2a30;
 const SHADOW = 0x3f3b45; // a touch darker than asphalt: reads as contact shadow, no shadow map
@@ -232,7 +233,14 @@ function build(kind: Kind, color: number) {
   const tailWet = new THREE.Mesh(merge([-1, 1].map((s) => strip(0.4, 7, s * (kind.wid / 2 - 0.27), r, false))), RED_WET);
   night.add(beam, headWet, tailWet);
   group.add(night);
-  return { group, tail: tl, blinkers, night, beam };
+
+  // High beams, flashed at a player coming at it in its lane: bigger lamps and a long beam.
+  const high = new THREE.Group();
+  high.visible = false;
+  high.add(new THREE.Mesh(merge([-1, 1].map((s) => boxAt(0.48, 0.22, 0.08, s * lx, ly, f - 0.05, 0xffffff))), HEAD));
+  high.add(new THREE.Mesh(strip(kind.wid + 3, 34, 0, f, true), HIGH_BEAM));
+  group.add(high);
+  return { group, tail: tl, blinkers, night, beam, high };
 }
 
 const PALETTE = [0xe07a5f, 0xf2cc8f, 0x81b29a, 0x3d405b, 0xf4f1de, 0x6d9dc5, 0xb56576];
@@ -246,6 +254,11 @@ interface Vehicle {
   tail: THREE.Mesh;
   night: THREE.Group;
   beam: THREE.Mesh;
+  high: THREE.Group;
+  /** oncoming only: seconds of headlight flashing left, and what it already did this encounter */
+  flashT: number;
+  warned: boolean;
+  honked: boolean;
   active: boolean;
   lane: number;
   s: number;
@@ -308,16 +321,19 @@ const LANE_SPEED = 1.75; // m/s sideways: 2 s per lane
 const PATIENCE = 3; // s stuck before looking for a way around
 
 const ONCOMING_POOL = 24;
+const FLASH_AT = 220; // m: the oncoming driver flashes the high beams...
+const FLASH_TIME = 1.4; // s
+const HONK_AT = 110; // m: ...and honks if we're still in the way
 const ONCOMING_SHARE = 0.7; // oncoming vehicles per km, as a share of the chosen density
 
 export function createTraffic(scene: THREE.Scene) {
   const make = (i: number, colorStep: number): Vehicle => {
     const kind = i % TRUCK_EVERY === TRUCK_EVERY - 1 ? TRUCK : CARS[(i - Math.floor(i / TRUCK_EVERY)) % CARS.length]; // count cars only, or the truck slot always eats the pickup
-    const { group, tail, blinkers, night, beam } = build(kind, PALETTE[(i * colorStep) % PALETTE.length]); // trucks don't all share a color
+    const { group, tail, blinkers, night, beam, high } = build(kind, PALETTE[(i * colorStep) % PALETTE.length]); // trucks don't all share a color
     group.visible = false;
     scene.add(group);
     return {
-      kind, group, tail, blinkers, night, beam, active: false, lane: 0, s: 0, ps: 0, speed: 0, target: 0, braking: false,
+      kind, group, tail, blinkers, night, beam, high, flashT: 0, warned: false, honked: false, active: false, lane: 0, s: 0, ps: 0, speed: 0, target: 0, braking: false,
       x: 0, px: 0, blink: 0, blinkT: 0, wantLane: 0, patience: 0, voice: 0.8 + Math.random() * 0.45,
     };
   };
@@ -326,6 +342,7 @@ export function createTraffic(scene: THREE.Scene) {
   // ahead with the same IDM. The double yellow keeps the player out, so no lane changes or bumps.
   const oncoming = Array.from({ length: ONCOMING_POOL }, (_, i) => make(i, 5));
   let oncomingFilled = false;
+  let honks: { dx: number; dist: number; truck: boolean }[] = [];
 
   function spawnOncoming(v: Vehicle, sMin: number, sMax: number) {
     for (let tries = 0; tries < 4; tries++) {
@@ -343,7 +360,7 @@ export function createTraffic(scene: THREE.Scene) {
         else if ((o.speed - speed) ** 2 / (2 * IDM_B) > gap - IDM_S0) ok = false; // the one behind couldn't stop
       }
       if (!ok) continue;
-      Object.assign(v, { active: true, lane, s, ps: s, x: oncomingX(lane), px: oncomingX(lane), target, speed });
+      Object.assign(v, { active: true, lane, s, ps: s, x: oncomingX(lane), px: oncomingX(lane), target, speed, flashT: 0, warned: false, honked: false });
       v.group.visible = true;
       return;
     }
@@ -363,14 +380,25 @@ export function createTraffic(scene: THREE.Scene) {
         const lead = list[i - 1];
         let gap = lead ? v.s - lead.s - (lead.kind.len + v.kind.len) / 2 : Infinity;
         let dv = lead ? v.speed - lead.speed : 0;
-        if (pIn && player.s < v.s) {
+        const threat = pIn && player.s < v.s;
+        if (threat) {
           // The player coming at it: an obstacle closing at both speeds, so it brakes early and hard.
           const pg = v.s - player.s - (CAR_LEN + v.kind.len) / 2;
           if (pg < gap) {
             gap = pg;
             dv = v.speed + player.speed;
           }
-        }
+          // Its driver protests: flashes the lights first, leans on the horn when it gets close.
+          if (!v.warned && pg < FLASH_AT) {
+            v.warned = true;
+            v.flashT = FLASH_TIME;
+          }
+          if (!v.honked && pg < HONK_AT && v.speed + player.speed > 4) {
+            v.honked = true;
+            honks.push({ dx: v.x - player.x, dist: pg, truck: v.kind === TRUCK });
+          }
+        } else if (!pIn) v.warned = v.honked = false; // a new encounter can warn again
+        v.flashT = Math.max(0, v.flashT - dt);
         const a = gap === Infinity ? idm(v.speed, v.target, 1e9, 0) : idm(v.speed, v.target, gap, dv);
         v.ps = v.s;
         v.px = v.x;
@@ -485,6 +513,13 @@ export function createTraffic(scene: THREE.Scene) {
   return {
     setDensity(perKm: number) {
       density = perKm;
+    },
+
+    /** Horns blown since the last call, for the sound. dx > 0: on the right. */
+    takeHonks() {
+      const out = honks;
+      honks = [];
+      return out;
     },
 
     /** Lights on for night maps. */
@@ -651,6 +686,7 @@ export function createTraffic(scene: THREE.Scene) {
         place(v.group, v.ps + (v.s - v.ps) * alpha, v.x);
         v.group.rotation.y += Math.PI; // facing us
         v.tail.material = v.braking ? TAIL_ON : isNight ? TAIL_NIGHT : TAIL_OFF;
+        v.high.visible = v.flashT > 0 && v.flashT % 0.35 > 0.15; // two or three quick flashes
       }
     },
   };

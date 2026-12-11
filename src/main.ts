@@ -119,6 +119,7 @@ function update(dt: number) {
   updatePlayer(state === 'driving' ? read() : IDLE, dt, settings.gearbox === 'auto');
   traffic.update(dt);
   const impact = traffic.collide();
+  for (const h of traffic.takeHonks()) carSounds.horn(h.dx, h.dist, h.truck);
   carSounds.bump(impact);
   shake = Math.max(shake * Math.exp(-5 * dt), Math.min(1, impact / 8));
   if (player.shifts !== shifts) carSounds.shift();

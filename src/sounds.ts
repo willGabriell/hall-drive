@@ -23,6 +23,7 @@ export function createCarSounds(audio: Audio) {
   let set: ((i: CarSoundInput) => void) | null = null;
   let thud: ((k: number) => void) | null = null;
   let clunk: ((k: number) => void) | null = null;
+  let honk: ((pan: number, k: number, truck: boolean) => void) | null = null;
   let lastThud = -1;
 
   audio.ready(({ ctx, sfx }) => {
@@ -93,6 +94,28 @@ export function createCarSounds(audio: Audio) {
       knock.stop(t + 0.12);
     };
 
+    // Horn: two detuned squares through a lowpass, like a real dual-tone horn. Cars beep twice,
+    // trucks hold one low blast.
+    honk = (p, k, truck) => {
+      const t = ctx.currentTime;
+      const out = new StereoPannerNode(ctx, { pan: p });
+      const tone = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: truck ? 900 : 1500, Q: 2 });
+      const env = new GainNode(ctx, { gain: 0 });
+      tone.connect(env).connect(out).connect(sfx);
+      const beeps: [number, number][] = truck ? [[0, 0.9]] : [[0, 0.18], [0.26, 0.38]];
+      for (const [a, b] of beeps) {
+        env.gain.setTargetAtTime(0.16 * k, t + a, 0.01);
+        env.gain.setTargetAtTime(0, t + b, 0.03);
+      }
+      const end = t + beeps[beeps.length - 1][1] + 0.3;
+      for (const f of truck ? [220, 277] : [415, 523]) {
+        const o = new OscillatorNode(ctx, { type: 'square', frequency: f });
+        o.connect(tone);
+        o.start(t);
+        o.stop(end);
+      }
+    };
+
     set = (i) => {
       const t = ctx.currentTime;
       const on = i.active ? 1 : 0;
@@ -125,6 +148,10 @@ export function createCarSounds(audio: Audio) {
     /** Gear lever clicks into place; k < 1 for a refused, half-hearted push. */
     shift(k = 1) {
       clunk?.(k);
+    },
+    /** An oncoming driver honks at us. dx: m to our right (+) or left (-); dist: m away. */
+    horn(dx: number, dist: number, truck: boolean) {
+      honk?.(Math.max(-0.8, Math.min(0.8, dx / 8)), Math.max(0.35, 1 - dist / 160), truck);
     },
     /** impact: m/s of closing speed in a bump */
     bump(impact: number) {
