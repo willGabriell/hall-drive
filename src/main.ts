@@ -44,6 +44,8 @@ const IDLE = { throttle: 0, brake: 0, steer: 0 };
 function park() {
   player.x = player.px = PARK_X;
   player.speed = player.lateralVel = 0;
+  player.gear = 1;
+  player.shiftT = -1;
 }
 park();
 
