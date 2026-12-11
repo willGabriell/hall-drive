@@ -10,6 +10,7 @@ import { player, CAR_LEN, CAR_WID } from './player';
 const BODY = vertexColored();
 const TAIL_OFF = new THREE.MeshLambertMaterial({ color: 0x8a2a2a });
 const TAIL_ON = new THREE.MeshBasicMaterial({ color: 0xff4a3a });
+const BLINK = new THREE.MeshBasicMaterial({ color: 0xffb02e });
 const GLASS = 0x4b5a6a;
 const TYRE = 0x2e2a30;
 const SHADOW = 0x3f3b45; // a touch darker than asphalt: reads as contact shadow, no shadow map
@@ -97,12 +98,22 @@ const truck: Kind = {
 const CARS = [sedan, sedan, wagon, van, pickup]; // sedans most common
 const TRUCK = truck;
 
+/** Front and rear indicator on one side (-1 left, 1 right); shown only while blinking. */
+const blinker = (kind: Kind, side: number) =>
+  merge([-1, 1].map((end) => boxAt(0.14, 0.12, 0.14, side * (kind.wid / 2 - 0.05), kind.tailY, end * (kind.len / 2 - 0.02), 0xffffff)));
+
 function build(kind: Kind, color: number) {
   const group = new THREE.Group();
+  const blinkers = [-1, 1].map((side) => {
+    const m = new THREE.Mesh(blinker(kind, side), BLINK);
+    m.visible = false;
+    group.add(m);
+    return m;
+  });
   group.add(new THREE.Mesh(merge([shadow(kind.wid, kind.len), ...kind.parts(color)]), BODY));
   const tl = new THREE.Mesh(tails(kind.wid, kind.len, kind.tailY), TAIL_OFF);
   group.add(tl);
-  return { group, tail: tl };
+  return { group, tail: tl, blinkers };
 }
 
 const PALETTE = [0xe07a5f, 0xf2cc8f, 0x81b29a, 0x3d405b, 0xf4f1de, 0x6d9dc5, 0xb56576];
@@ -121,6 +132,16 @@ interface Vehicle {
   speed: number;
   target: number;
   braking: boolean;
+  /** lateral position, m; glides to laneX(lane) during a lane change */
+  x: number;
+  px: number;
+  /** indicator: -1 left, 1 right, 0 off; changes lane when blinkT runs out */
+  blink: number;
+  blinkT: number;
+  wantLane: number;
+  /** seconds stuck below its cruise speed */
+  patience: number;
+  blinkers: THREE.Mesh[];
   /** pass-by pitch, so cars don't all whoosh alike */
   voice: number;
 }
@@ -148,14 +169,37 @@ function idm(v: number, v0: number, gap: number, dv: number) {
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
+/**
+ * Traffic waves along the road: calm rest, then a platoon building up (sawtooth with a rest,
+ * the classic pacing curve). Multiplies the chosen density; averages about 1.
+ */
+const WAVE = 1500; // m
+export function waveAt(s: number) {
+  const p = (((s / WAVE) % 1) + 1) % 1;
+  if (p < 0.2) return 0.4;
+  if (p < 0.85) return 0.6 + ((p - 0.2) / 0.65) * 1.1;
+  return 1.7;
+}
+
+const blinkOn = () => performance.now() % 700 < 380; // ~1.4 Hz, like a real indicator
+const BLINK_TIME = 1.6; // s of signalling before moving over
+const LANE_SPEED = 1.75; // m/s sideways: 2 s per lane
+const PATIENCE = 3; // s stuck before looking for a way around
+
 export function createTraffic(scene: THREE.Scene) {
   const pool: Vehicle[] = Array.from({ length: POOL }, (_, i) => {
     const kind = i % TRUCK_EVERY === TRUCK_EVERY - 1 ? TRUCK : CARS[i % CARS.length];
-    const { group, tail } = build(kind, PALETTE[(i * 3) % PALETTE.length]); // *3: trucks don't all share a color
+    const { group, tail, blinkers } = build(kind, PALETTE[(i * 3) % PALETTE.length]); // *3: trucks don't all share a color
     group.visible = false;
     scene.add(group);
-    return { kind, group, tail, active: false, lane: 0, s: 0, ps: 0, speed: 0, target: 0, braking: false, voice: 0.8 + Math.random() * 0.45 };
+    return {
+      kind, group, tail, blinkers, active: false, lane: 0, s: 0, ps: 0, speed: 0, target: 0, braking: false,
+      x: 0, px: 0, blink: 0, blinkT: 0, wantLane: 0, patience: 0, voice: 0.8 + Math.random() * 0.45,
+    };
   });
+
+  /** In lane l, or partly in it mid lane change. */
+  const occupies = (o: Vehicle, l: number) => o.lane === l || Math.abs(o.x - laneX(l)) < LANE_W - 0.5;
 
   /** Which lanes the player's car overlaps, so traffic behind it slows down. */
   const playerInLane = (lane: number) => Math.abs(player.x - laneX(lane)) < (LANE_W + CAR_WID) / 2 - 0.4;
@@ -171,7 +215,7 @@ export function createTraffic(scene: THREE.Scene) {
   function entrySpeed(lane: number, s: number, len: number, target: number): number | null {
     if (Math.abs(player.s - s) < 20) return null; // never pop in next to the player
     const others = pool
-      .filter((o) => o.active && o.lane === lane)
+      .filter((o) => o.active && occupies(o, lane))
       .map((o) => ({ s: o.s, len: o.kind.len, speed: o.speed }));
     if (playerInLane(lane)) others.push({ s: player.s, len: CAR_LEN, speed: player.speed });
 
@@ -196,6 +240,9 @@ export function createTraffic(scene: THREE.Scene) {
       if (speed === null) continue;
       v.active = v.group.visible = true;
       v.lane = lane;
+      v.x = v.px = laneX(lane);
+      v.blink = 0;
+      v.patience = 0;
       v.s = v.ps = s;
       v.target = target;
       v.speed = speed;
@@ -207,13 +254,57 @@ export function createTraffic(scene: THREE.Scene) {
     v.active = v.group.visible = false;
   }
 
+  /** Is there room for v in lane l right now? Checks traffic and the player, ahead and behind. */
+  function roomIn(v: Vehicle, l: number) {
+    const others = pool.filter((o) => o.active && o !== v && occupies(o, l)).map((o) => ({ s: o.s, len: o.kind.len, speed: o.speed }));
+    if (playerInLane(l)) others.push({ s: player.s, len: CAR_LEN, speed: player.speed });
+    for (const o of others) {
+      const gap = Math.abs(o.s - v.s) - (o.len + v.kind.len) / 2;
+      if (o.s >= v.s) {
+        if (gap < 20) return false; // no cutting in close in front of anyone
+      } else {
+        const closing = Math.max(0, o.speed - v.speed);
+        if (gap < IDM_S0 + 8 + (closing * closing) / (2 * IDM_B)) return false; // follower must not need to brake hard
+      }
+    }
+    return true;
+  }
+
+  function laneChange(v: Vehicle, dt: number) {
+    v.px = v.x;
+    const home = laneX(v.lane);
+    if (Math.abs(v.x - home) > 0.01) {
+      v.x += Math.sign(home - v.x) * Math.min(LANE_SPEED * dt, Math.abs(home - v.x));
+      if (Math.abs(v.x - home) <= 0.01) v.blink = 0; // arrived: indicator off
+      return;
+    }
+    if (v.blink) {
+      v.blinkT -= dt;
+      if (v.blinkT > 0) return;
+      if (roomIn(v, v.wantLane)) v.lane = v.wantLane; // go: IDM follows in the new lane from now on
+      else v.blink = 0; // gap closed: give up for now
+      v.patience = 0;
+      return;
+    }
+    v.patience = v.speed < v.target - 3 ? v.patience + dt : Math.max(0, v.patience - dt);
+    const ok = (l: number) => l >= 0 && l < LANES && v.kind.lanes.includes(l);
+    let want = -1;
+    if (v.patience > PATIENCE) want = ok(v.lane - 1) ? v.lane - 1 : ok(v.lane + 1) ? v.lane + 1 : -1; // pass on the left first
+    else if (ok(v.lane + 1) && v.speed > v.target - 1 && Math.random() < dt * 0.04) want = v.lane + 1; // keep right when free
+    if (want < 0 || !roomIn(v, want)) return;
+    v.wantLane = want;
+    v.blink = want < v.lane ? -1 : 1;
+    v.blinkT = BLINK_TIME;
+  }
+
   return {
     setDensity(perKm: number) {
       density = perKm;
     },
 
     update(dt: number) {
-      const wanted = Math.min(POOL, Math.round((density * (AHEAD + BEHIND)) / 1000));
+      // Waves: the chosen density is an average; the road alternates calm stretches and platoons.
+      const wanted = Math.min(POOL, Math.round((density * waveAt(player.s + 300) * (AHEAD + BEHIND)) / 1000));
       const active = pool.filter((v) => v.active);
 
       if (!filled) {
@@ -232,12 +323,18 @@ export function createTraffic(scene: THREE.Scene) {
 
       // Leader per lane: sort each lane by s, follow the next one (or the player).
       const lanes: Vehicle[][] = Array.from({ length: LANES }, () => []);
-      for (const v of active) lanes[v.lane].push(v);
+      for (const v of active) {
+        lanes[v.lane].push(v);
+        // Mid lane change it still blocks the lane it's leaving: followers there must see it.
+        const from = Math.round(v.x / LANE_W + (LANES - 1) / 2);
+        if (from !== v.lane && from >= 0 && from < LANES) lanes[from].push(v);
+      }
       for (let l = 0; l < LANES; l++) {
         const list = lanes[l].sort((a, b) => a.s - b.s);
         const pIn = playerInLane(l);
         for (let i = 0; i < list.length; i++) {
           const v = list[i];
+          if (v.lane !== l) continue; // a ghost from a lane change: obstacle only, updated in its own lane
           let gap = Infinity;
           let leadSpeed = v.speed;
           const next = list[i + 1];
@@ -260,6 +357,8 @@ export function createTraffic(scene: THREE.Scene) {
         }
       }
 
+      for (const v of active) laneChange(v, dt);
+
       for (const v of active) if (v.s < player.s - BEHIND - 50 || v.s > player.s + AHEAD + 100) despawn(v);
     },
 
@@ -272,7 +371,7 @@ export function createTraffic(scene: THREE.Scene) {
       let best: { dist: number; dx: number; truck: boolean; rel: number; voice: number } | null = null;
       for (const v of pool) {
         if (!v.active) continue;
-        const dx = laneX(v.lane) - player.x;
+        const dx = v.x - player.x;
         const dist = Math.hypot(v.s - player.s, dx);
         if (!best || dist < best.dist) best = { dist, dx, truck: v.kind === TRUCK, rel: Math.abs(v.speed - player.speed), voice: v.voice };
       }
@@ -284,7 +383,7 @@ export function createTraffic(scene: THREE.Scene) {
       for (const v of pool) {
         if (!v.active) continue;
         const ds = v.s - player.s;
-        const dx = laneX(v.lane) - player.x;
+        const dx = v.x - player.x;
         const overS = (v.kind.len + CAR_LEN) / 2 - Math.abs(ds);
         const overX = (v.kind.wid + CAR_WID) / 2 - Math.abs(dx);
         if (overS <= 0 || overX <= 0) continue;
@@ -312,11 +411,20 @@ export function createTraffic(scene: THREE.Scene) {
       return impact;
     },
 
+    /** Active vehicles as plain data, for checks in ?debug. */
+    snapshot() {
+      return pool.filter((v) => v.active).map((v) => ({ s: v.s, x: v.x, lane: v.lane, len: v.kind.len, wid: v.kind.wid, blink: v.blink, speed: v.speed }));
+    },
+
     render(alpha: number) {
       for (const v of pool) {
         if (!v.active) continue;
-        place(v.group, v.ps + (v.s - v.ps) * alpha, laneX(v.lane));
+        place(v.group, v.ps + (v.s - v.ps) * alpha, v.px + (v.x - v.px) * alpha);
+        v.group.rotation.y -= (v.x - v.px) * 3; // nose turns into the lane change
         v.tail.material = v.braking ? TAIL_ON : TAIL_OFF;
+        const on = blinkOn();
+        v.blinkers[0].visible = on && v.blink === -1;
+        v.blinkers[1].visible = on && v.blink === 1;
       }
     },
   };

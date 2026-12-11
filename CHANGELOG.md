@@ -21,6 +21,8 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Céu em camadas pintadas: halo em dois anéis ao redor do sol, nuvens em faixas longas e três cristas de morros distantes cuja cor desbota rumo ao horizonte. Névoa da floresta mais distante (90–470 m) para o fundo aparecer entre as árvores.
 - Rádio em camadas que acompanham a viagem: parado ou devagar só teclado, baixo e chiado; a batida entra acima de ~60 km/h e a melodia em velocidade de cruzeiro (~100 km/h). As trocas acontecem só no início do compasso, com histerese para não piscar.
 - Cada veículo tem seu próprio tom de passagem; pior caso medido offline (motor no máximo, caminhão passando, batida, volume 100%) em −2,4 dBFS.
+- Trânsito em ondas: a estrada alterna trechos calmos e pelotões a cada 1,5 km (dente de serra com descanso); a densidade escolhida vira a média.
+- Carros trocam de faixa: presos atrás de alguém mais lento por 3 s, ligam a seta por 1,6 s, conferem a brecha (inclusive você) e passam em 2 s, virando o nariz; voltam para a direita quando a pista está livre. Caminhões ficam nas faixas da direita. 12 min simulados sem nenhuma sobreposição (folga mínima 11,6 m).
 
 ### Corrigido
 - Sliders de volume agora aplicam o ganho ao quadrado: antes, quase toda a mudança audível ficava no quinto inferior do curso.
