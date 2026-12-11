@@ -39,22 +39,22 @@ function shiftPattern() {
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
   g.strokeStyle = g.fillStyle = '#2a262e';
-  g.lineWidth = 7;
+  g.lineWidth = 5;
   g.lineCap = 'round';
-  g.font = '900 34px system-ui, sans-serif';
+  g.font = '800 26px system-ui, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  const xs = [28, 64, 100];
+  const xs = [34, 64, 94];
   g.beginPath();
   for (const x of xs) {
-    g.moveTo(x, 38);
-    g.lineTo(x, 90);
+    g.moveTo(x, 36);
+    g.lineTo(x, 92);
   }
   g.moveTo(xs[0], 64);
   g.lineTo(xs[2], 64);
   g.stroke();
-  ['1', '3', '5'].forEach((t, i) => g.fillText(t, xs[i], 18));
-  ['2', '4', 'R'].forEach((t, i) => g.fillText(t, xs[i], 112));
+  ['1', '3', '5'].forEach((t, i) => g.fillText(t, xs[i], 20));
+  ['2', '4', 'R'].forEach((t, i) => g.fillText(t, xs[i], 110));
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -168,21 +168,21 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   add([new THREE.CylinderGeometry(0.028, 0.07, 0.08, 6).translate(0.04, 0.745, -0.34)], rubber); // boot
   const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.25, 5).translate(0, 0.125, 0).rotateX(-0.15), rubber);
   // White ball knob with the shift pattern printed on the side that faces the driver.
-  const knob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.042, 1), new THREE.MeshLambertMaterial({ color: 0xefe6d8, ...flat }));
-  knob.position.set(0, 0.26, -0.038);
+  const knob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.036, 1), new THREE.MeshLambertMaterial({ color: 0xefe6d8, ...flat }));
+  knob.position.set(0, 0.255, -0.038);
   const decal = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.062, 0.062),
+    new THREE.PlaneGeometry(0.046, 0.046),
     new THREE.MeshBasicMaterial({ map: shiftPattern(), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }),
   );
   decal.rotation.set(-0.32, -0.55, 0, 'YXZ'); // toward the driver's eyes: up and to the left
-  decal.position.set(0, 0, 0.043).applyEuler(decal.rotation);
+  decal.position.set(0, 0, 0.037).applyEuler(decal.rotation);
   knob.add(decal);
   lever.add(knob);
   lever.position.set(0.04, 0.715, -0.34);
   lever.matrixAutoUpdate = false; // the arms move it and update its matrix
   lever.updateMatrix();
   car.add(lever);
-  const arms = createArms(car, new THREE.Vector3(EYE_X, 0.86, -0.5), -0.35, lever, new THREE.Vector3(0, 0.26, -0.038));
+  const arms = createArms(car, new THREE.Vector3(EYE_X, 0.86, -0.5), -0.35, lever, new THREE.Vector3(0, 0.255, -0.038));
 
   // Gauges sit in the binnacle, seen through the wheel: a dark face, two dials with tick marks.
   const face = new THREE.MeshBasicMaterial({ color: 0xe9e1d2 });
