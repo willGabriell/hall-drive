@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { place } from './road';
 import { curveAt } from './track';
+import { MIRROR_RANGE } from './traffic';
 
 const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -78,11 +79,41 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   });
   car.add(pod, box(1.75, 0.03, 0.05, body, 0, 0.855, -0.6));
 
+  // Rear-view mirror: a second camera looking back renders into a small texture, shown
+  // flipped left-right on a mirror at the top of the windshield. Cheap: 256x64, every other frame.
+  const MW = 0.32;
+  const MH = 0.08;
+  const rear = new THREE.PerspectiveCamera(32, MW / MH, 0.5, MIRROR_RANGE);
+  rear.position.set(0, 1.35, 0.6);
+  rear.rotation.y = Math.PI;
+  car.add(rear);
+  const target = new THREE.WebGLRenderTarget(256, 64);
+  const glassGeo = new THREE.PlaneGeometry(MW, MH);
+  const uv = glassGeo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); // a mirror flips left and right
+  const mirror = new THREE.Mesh(glassGeo, new THREE.MeshBasicMaterial({ map: target.texture, fog: false }));
+  const frame = box(MW + 0.03, MH + 0.03, 0.02, dark, 0, 0, -0.012);
+  mirror.add(frame);
+  mirror.position.set(0.05, 1.49, -0.78);
+  mirror.rotation.set(0.12, 0.18, 0); // angled toward the driver's eyes
+  car.add(mirror, box(0.02, 0.07, 0.02, dark, 0.05, 1.565, -0.78)); // stem to the roof
+  let mirrorFrame = 0;
+
   let yaw = 0; // glance into the bend
   let roll = 0; // body roll / lean with the wheel
   let t = 0; // shake clock
 
   return {
+    /** Renders the mirror view. Call before the main render; skips every other frame. */
+    renderMirror(renderer: THREE.WebGLRenderer, scene: THREE.Scene, on: boolean) {
+      mirror.visible = on;
+      if (!on || mirrorFrame++ % 2) return;
+      mirror.visible = false; // don't see itself
+      renderer.setRenderTarget(target);
+      renderer.render(scene, rear);
+      renderer.setRenderTarget(null);
+      mirror.visible = true;
+    },
     setColor(hex: number) {
       body.color.setHex(hex);
     },

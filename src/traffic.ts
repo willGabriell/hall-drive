@@ -126,6 +126,8 @@ interface Vehicle {
 const POOL = 60;
 const AHEAD = 550; // spawn window around the player, m
 const BEHIND = 300;
+/** The rear-view mirror sees this far: never pop in or out closer than this behind. */
+export const MIRROR_RANGE = 160;
 const HIDDEN_AHEAD = 420; // past the fog: safe to pop in/out
 const MIN_GAP = 15; // m between bumpers when spawning
 
@@ -220,9 +222,9 @@ export function createTraffic(scene: THREE.Scene) {
         // Pop in hidden: ahead in the fog, or behind the camera.
         const v = pool.find((v) => !v.active)!;
         if (Math.random() < 0.5) spawn(v, player.s + HIDDEN_AHEAD, player.s + AHEAD);
-        else spawn(v, player.s - BEHIND, player.s - 60);
+        else spawn(v, player.s - BEHIND, player.s - MIRROR_RANGE - 10);
       } else if (active.length > wanted) {
-        const v = active.find((v) => v.s - player.s > HIDDEN_AHEAD || v.s < player.s - 30);
+        const v = active.find((v) => v.s - player.s > HIDDEN_AHEAD || v.s < player.s - MIRROR_RANGE - 10);
         if (v) despawn(v);
       }
 

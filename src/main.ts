@@ -141,6 +141,7 @@ function render(alpha: number, frameDt: number) {
     active: state !== 'paused',
     nearby: traffic.nearest(),
   });
+  cockpit.renderMirror(renderer, scene, true);
   renderer.render(scene, camera);
 }
 
