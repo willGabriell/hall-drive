@@ -11,6 +11,7 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Estrada com curvas e relevo (`track.ts`): retas e curvas suaves geradas sem fim (entrada e saída em ~90 m, sem tranco), com viés de voltar ao rumo inicial para o pôr do sol ficar quase sempre à frente; subidas e descidas por senoides lentas. Começa com 400 m de reta onde o carro estaciona. Cada mapa define o próprio traçado (curva máxima, tamanho de retas e curvas, altura dos morros, quanto o chão sobe ao se afastar da pista).
 - Estrada, chão, árvores, tráfego e o próprio carro seguem o traçado: posição, rumo e inclinação. O chão virou faixas largas por chunk, com um leve vale ao redor da pista.
 - Curva empurra o carro para fora (curvatura × velocidade²): segurar a faixa pede um aperto parcial do A/D, proporcional à curva e à velocidade. Na curva mais fechada da floresta a 130 km/h, cerca de um quarto do curso da tecla.
+- Mobiliário da estrada: postes com refletor âmbar a cada 18 m dos dois lados (referência de velocidade) e placas chevron do lado de fora das curvas, apontando para onde a estrada vira.
 
 ## [0.1.0] - 2026-12-11
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GameMap } from './maps/map';
-import { liftAt, toWorld } from './track';
+import { curveAt, liftAt, place, toWorld } from './track';
 
 // Road-space: s = distance along the road (m), x = lateral offset from center (m, + = right).
 // Gameplay only ever touches (s, x). Rendering converts through place().
@@ -13,7 +13,7 @@ export const SHOULDER = 1.8;
 /** Center x of lane i (0 = leftmost). */
 export const laneX = (i: number) => (i - (LANES - 1) / 2) * LANE_W;
 
-export { place } from './track';
+export { place };
 
 const CHUNK = 54; // multiple of the dash period so dashes tile
 const CHUNKS = 10; // 540 m, past the fog
@@ -66,6 +66,56 @@ function ribbon(xs: number[], s0: number, len: number, lift = false) {
 
 const across = (x0: number, w: number) => [x0, x0 + w];
 
+// Roadside furniture: speed reference posts and curve chevrons. Built in car-local space
+// (-z forward, front faces +z toward the driver), baked per chunk with vertex colors.
+const POST_EVERY = 18; // m: three per side per chunk, the beat that sells speed
+const CHEVRON_EVERY = 27; // m
+const CHEVRON_MIN_CURVE = 1 / 1100; // only real bends get signs
+
+function paint(g: THREE.BufferGeometry, hex: number) {
+  const c = new THREE.Color(hex);
+  const n = g.attributes.position.count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.toArray(arr, i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return g.toNonIndexed();
+}
+const boxAt = (w: number, h: number, d: number, x: number, y: number, z: number, hex: number, rz = 0) => {
+  const g = new THREE.BoxGeometry(w, h, d);
+  if (rz) g.rotateZ(rz);
+  return paint(g.translate(x, y, z), hex);
+};
+const POST = mergeGeometries([boxAt(0.12, 1, 0.12, 0, 0.5, 0, 0xf3ede2), boxAt(0.13, 0.14, 0.13, 0, 0.82, 0, 0xe9a04f)]);
+const chevron = (dir: 1 | -1) =>
+  mergeGeometries([
+    boxAt(0.08, 1.3, 0.08, 0, 0.65, 0, 0x4a4350),
+    boxAt(1.1, 0.72, 0.05, 0, 1.5, 0, 0x2f2a33),
+    // ">" from two bars, pointing where the road turns
+    boxAt(0.42, 0.1, 0.03, -0.05 * dir, 1.62, 0.04, 0xf2c45a, -0.6 * dir),
+    boxAt(0.42, 0.1, 0.03, -0.05 * dir, 1.38, 0.04, 0xf2c45a, 0.6 * dir),
+  ]);
+const CHEVRON = { 1: chevron(1), [-1]: chevron(-1) } as Record<number, THREE.BufferGeometry>;
+
+const dummy = new THREE.Object3D();
+function baked(src: THREE.BufferGeometry, s: number, x: number) {
+  place(dummy, s, x, liftAt(Math.abs(x)));
+  dummy.updateMatrix();
+  return src.clone().applyMatrix4(dummy.matrix);
+}
+
+function furniture(s0: number) {
+  const out: THREE.BufferGeometry[] = [];
+  const x = ROAD_HALF + SHOULDER + 0.4;
+  for (let s = s0; s < s0 + CHUNK; s += POST_EVERY) out.push(baked(POST, s, -x), baked(POST, s, x));
+  for (let s = s0 + 9; s < s0 + CHUNK; s += CHEVRON_EVERY) {
+    const k = curveAt(s);
+    if (Math.abs(k) < CHEVRON_MIN_CURVE) continue;
+    const dir = k > 0 ? 1 : -1; // bends right: sign on the left (outside), arrow points right
+    out.push(baked(CHEVRON[dir], s, -dir * (x + 0.8)));
+  }
+  return mergeGeometries(out);
+}
+
 function buildChunk(s0: number) {
   const edge = ROAD_HALF + SHOULDER;
   const asphalt = ribbon(across(-ROAD_HALF, ROAD_HALF * 2), s0, CHUNK);
@@ -86,10 +136,10 @@ function buildChunk(s0: number) {
     ribbon(out.map((d) => -d).reverse(), s0, CHUNK, true),
     ribbon(out, s0, CHUNK, true),
   ]);
-  return { asphalt, shoulders, lines: mergeGeometries(lines), ground };
+  return { asphalt, shoulders, lines: mergeGeometries(lines), ground, furniture: furniture(s0) };
 }
 
-type Part = 'asphalt' | 'shoulders' | 'lines' | 'ground';
+type Part = 'asphalt' | 'shoulders' | 'lines' | 'ground' | 'furniture';
 
 export function createRoad(parent: THREE.Object3D, map: GameMap) {
   const mats: Record<Part, THREE.Material> = {
@@ -97,8 +147,9 @@ export function createRoad(parent: THREE.Object3D, map: GameMap) {
     shoulders: flat(map.shoulder, 1),
     lines: flat(map.lines, 2),
     ground: new THREE.MeshLambertMaterial({ color: map.ground }),
+    furniture: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
   };
-  const parts: Part[] = ['asphalt', 'shoulders', 'lines', 'ground'];
+  const parts: Part[] = ['asphalt', 'shoulders', 'lines', 'ground', 'furniture'];
 
   // Each chunk owns its geometry, rebuilt for its new stretch of road when it recycles.
   const chunks = Array.from({ length: CHUNKS }, () => {
