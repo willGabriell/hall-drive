@@ -139,9 +139,9 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
     const pos: number[] = [];
     for (let k = 0; k <= N; k++) {
       const a = (k / N) * Math.PI * 2;
-      const h =
-        l.height *
-        (0.55 + 0.25 * Math.sin(a * 3 + l.seed) + 0.15 * Math.sin(a * 7 + l.seed * 2) + 0.05 * Math.sin(a * 17 + l.seed * 3));
+      const n = 0.55 + 0.25 * Math.sin(a * 3 + l.seed) + 0.15 * Math.sin(a * 7 + l.seed * 2) + 0.05 * Math.sin(a * 17 + l.seed * 3);
+      // mesas: the same noise snapped to two levels, so tops come out flat with steep sides
+      const h = l.height * (map.skyline === 'mesas' ? (n > 0.62 ? 0.85 + 0.05 * Math.sin(a * 5) : 0.18) : n);
       const x = Math.sin(a) * l.radius;
       const z = -Math.cos(a) * l.radius;
       pos.push(x, -30, z, x, h, z);

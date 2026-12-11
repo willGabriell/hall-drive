@@ -36,6 +36,8 @@ export interface GameMap {
   lines: number;
   hemi: { sky: number; ground: number; intensity: number };
   sun: { color: number; intensity: number; dir: [number, number, number] };
+  /** silhouette of the distant ridges painted on the sky: rolling hills (default) or flat-topped mesas */
+  skyline?: 'hills' | 'mesas';
   props: Prop[];
   /** shape of the road: curves and hills */
   track: TrackParams;
