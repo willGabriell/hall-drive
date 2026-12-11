@@ -11,6 +11,8 @@ const setText = (e: HTMLElement, t: string) => {
   if (e.textContent !== t) e.textContent = t;
 };
 
+export type GameState = 'menu' | 'driving' | 'paused';
+
 export interface HudOptions {
   density: number;
   onDensity(perKm: number): void;
@@ -75,17 +77,16 @@ export function createHud(opts: HudOptions) {
   hint.innerHTML =
     '<b>W</b> acelera · <b>S</b> freia · <b>A</b>/<b>D</b> esterça<br>' +
     'Quanto mais fundo o aperto, mais forte. <b>P</b> pausa.';
-  let started = false;
 
   return {
-    update(speedMs: number, throttle: number, paused: boolean) {
+    update(speedMs: number, state: GameState) {
+      const paused = state === 'paused';
       for (const { code, fill } of fills) fill.style.transform = `scaleY(${analog.depth(code)})`;
       setText(status, board ? `Hall Effect: ${board}` : 'Teclado comum');
       btn.hidden = !hidSupported || board !== null;
       setText(speedNum, String(Math.round(speedMs * 3.6)));
 
-      if (!started && throttle > 0.1) started = true;
-      card.hidden = started && !paused;
+      card.hidden = state === 'driving';
       setText(title, paused ? 'Pausado' : 'hall-drive');
       setText(pauseBtn, paused ? 'Continuar (P)' : 'Pausar (P)');
     },

@@ -4,9 +4,10 @@ import { createCockpit } from './cockpit';
 import { createTraffic } from './traffic';
 import { createScenery, createSky } from './scenery';
 import { forest } from './maps/forest';
-import { createHud } from './hud';
+import { createHud, type GameState } from './hud';
 import { pressed, read } from './input';
-import { player, updatePlayer } from './player';
+import { CAR_WID, player, updatePlayer } from './player';
+import { ROAD_HALF, SHOULDER } from './road';
 import { save, settings } from './settings';
 
 const map = forest; // ponytail: one map for v0, a picker comes with hills
@@ -26,9 +27,23 @@ const scenery = createScenery(scene, map);
 const cockpit = createCockpit(scene, camera, settings.color);
 const traffic = createTraffic(scene);
 
-let paused = false;
-const togglePause = () => (paused = !paused);
-addEventListener('blur', () => (paused = true)); // cozy: tabbing away never costs anything
+// menu: parked on the shoulder, world alive, no controls. driving <-> paused via P.
+let state: GameState = 'menu';
+const PARK_X = ROAD_HALF + SHOULDER - CAR_WID / 2 - 0.15;
+const IDLE = { throttle: 0, brake: 0, steer: 0 };
+
+function park() {
+  player.x = player.px = PARK_X;
+  player.speed = player.lateralVel = 0;
+}
+park();
+
+const drive = () => (state = 'driving');
+const togglePause = () => {
+  if (state === 'driving') state = 'paused';
+  else if (state === 'paused') state = 'driving';
+};
+addEventListener('blur', () => state === 'driving' && (state = 'paused')); // tabbing away never costs anything
 
 traffic.setDensity(settings.density);
 const hud = createHud({
@@ -55,7 +70,7 @@ let last = performance.now();
 let shake = 0; // 0..1, decays after a bump
 
 function update(dt: number) {
-  updatePlayer(read(), dt);
+  updatePlayer(state === 'driving' ? read() : IDLE, dt);
   traffic.update(dt);
   const impact = traffic.collide();
   shake = Math.max(shake * Math.exp(-5 * dt), Math.min(1, impact / 8));
@@ -72,7 +87,7 @@ function render(alpha: number) {
   sky.update(s, x);
   traffic.render(alpha);
   cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake);
-  hud.update(player.speed, player.throttle, paused);
+  hud.update(player.speed, state);
   renderer.render(scene, camera);
 }
 
@@ -80,7 +95,8 @@ function frame(now: number) {
   acc += Math.min((now - last) / 1000, 0.25); // clamp: tab switch won't spiral
   last = now;
   if (pressed('KeyP')) togglePause();
-  if (paused) acc = 0;
+  if (state === 'menu' && pressed('KeyW')) drive(); // ponytail: plain press until the hold-W ring lands
+  if (state === 'paused') acc = 0;
   while (acc >= STEP) {
     update(STEP);
     acc -= STEP;

@@ -28,3 +28,4 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Cenário com InstancedMesh em tiles reciclados (poucas draw calls para centenas de árvores).
 - PRODUCT.md (público, propósito e restrições) e plano do menu inicial no PLAN.md.
 - Escolhas do jogador salvas no navegador (`settings.ts`): mapa, carro, cor, densidade do trânsito e volumes; valores inválidos voltam ao padrão.
+- Estados do jogo: começa parado no acostamento com o tráfego passando (menu), W parte, P alterna pausa; trocar de janela pausa.
