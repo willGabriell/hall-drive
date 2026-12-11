@@ -42,7 +42,7 @@ export function createScenery(parent: THREE.Object3D, map: GameMap) {
     for (const { prop, meshes } of kinds) {
       for (let i = 0; i < prop.perTile; i++) {
         const idx = tile * prop.perTile + i;
-        const side = Math.random() < 0.5 ? -1 : 1;
+        const side = map.sea !== undefined || Math.random() < 0.5 ? -1 : 1; // sea maps: right side is water
         const t = Math.random();
         const x = side * (edge + prop.near + (prop.far - prop.near) * t * t); // denser near the road
         const s = s0 + Math.random() * TILE;
@@ -164,6 +164,11 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
     ridge.renderOrder = -1 + (3 - i) * 0.01; // far ridges first, near ones paint over them
     dome.add(ridge);
   });
+  // Sea: a wide disc at a fixed height, riding with the dome but not with the hills.
+  const SEA_Y = -10;
+  const sea =
+    map.sea === undefined ? null : new THREE.Mesh(new THREE.CircleGeometry(700, 32).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: map.sea }));
+  if (sea) dome.add(sea);
   parent.add(dome);
 
   parent.add(new THREE.HemisphereLight(map.hemi.sky, map.hemi.ground, map.hemi.intensity));
@@ -175,6 +180,7 @@ export function createSky(parent: THREE.Object3D, map: GameMap) {
     dome,
     update(s: number, x: number) {
       toWorld(s, x, 0, dome.position); // position only: the sun stays put in the world
+      if (sea) sea.position.y = SEA_Y - dome.position.y;
     },
   };
 }

@@ -39,14 +39,14 @@ const GROUND_W = 220; // m of ground each side, past the fog
  * A strip lying on the road from (s0, xs[0]) to (s0+len, xs[last]), bent along the track.
  * xs lists the cross-section; extra points let the ground lift away from the road.
  */
-function ribbon(xs: number[], s0: number, len: number, lift = false) {
+function ribbon(xs: number[], s0: number, len: number, lift: boolean | ((x: number) => number) = false) {
   const n = Math.max(1, Math.round(len / STEP));
   const pos: number[] = [];
   const v = new THREE.Vector3();
   for (let i = 0; i <= n; i++) {
     const s = s0 + (len * i) / n;
     for (const x of xs) {
-      toWorld(s, x, lift ? liftAt(Math.abs(x)) : 0, v);
+      toWorld(s, x, typeof lift === 'function' ? lift(x) : lift ? liftAt(Math.abs(x)) : 0, v);
       pos.push(v.x, v.y, v.z);
     }
   }
@@ -104,7 +104,7 @@ function furniture(s0: number) {
   return mergeGeometries(out);
 }
 
-function buildChunk(s0: number) {
+function buildChunk(s0: number, map: GameMap) {
   const edge = ROAD_HALF + SHOULDER;
   const asphalt = ribbon(across(-ROAD_HALF, ROAD_HALF * 2), s0, CHUNK);
   const shoulders = mergeGeometries([
@@ -120,9 +120,12 @@ function buildChunk(s0: number) {
     for (let s = 0; s < CHUNK; s += DASH_PERIOD) lines.push(ribbon(across(x, LINE_W), s0 + s, DASH));
   }
   const out = [edge, edge + 6, edge + 20, edge + 50, edge + 100, edge + GROUND_W];
+  const cliff = edge + 9; // sea maps: a short grassy verge, then straight down below the sea
   const ground = mergeGeometries([
     ribbon(out.map((d) => -d).reverse(), s0, CHUNK, true),
-    ribbon(out, s0, CHUNK, true),
+    map.sea === undefined
+      ? ribbon(out, s0, CHUNK, true)
+      : ribbon([edge, edge + 5, cliff, cliff + 1.5], s0, CHUNK, (x) => (x > cliff ? -30 : liftAt(x))),
   ]);
   return { asphalt, shoulders, lines: mergeGeometries(lines), ground, furniture: furniture(s0) };
 }
@@ -159,7 +162,7 @@ export function createRoad(parent: THREE.Object3D, map: GameMap) {
         const want = first + ((i - first) % CHUNKS + CHUNKS) % CHUNKS; // slot i holds k = i mod CHUNKS
         if (c.k === want) continue;
         c.k = want;
-        const geo = buildChunk(want * CHUNK);
+        const geo = buildChunk(want * CHUNK, map);
         parts.forEach((p, j) => {
           c.meshes[j].geometry.dispose();
           c.meshes[j].geometry = geo[p];

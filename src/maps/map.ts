@@ -40,6 +40,8 @@ export interface GameMap {
   sun: { color: number; intensity: number; dir: [number, number, number] };
   /** silhouette of the distant ridges painted on the sky: rolling hills (default) or flat-topped mesas */
   skyline?: 'hills' | 'mesas' | 'city';
+  /** sea color: the right side drops off a cliff into the sea, and props stay on the left */
+  sea?: number;
   props: Prop[];
   /** shape of the road: curves and hills */
   track: TrackParams;
