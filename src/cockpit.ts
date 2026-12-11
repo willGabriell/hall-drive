@@ -48,6 +48,36 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
   wheel.rotation.order = 'XZY';
   car.add(wheel);
 
+  // Hands on the wheel at ten-to-two. They follow it part of the way, like real hands
+  // sliding on the rim, so a full press reads without the arms flipping over.
+  const skin = new THREE.MeshLambertMaterial({ color: 0xe2b08f, ...flat });
+  const sleeve = new THREE.MeshLambertMaterial({ color: 0xe3a93f, ...flat });
+  const hands = new THREE.Group();
+  hands.position.copy(wheel.position);
+  hands.rotation.copy(wheel.rotation);
+  for (const side of [-1, 1]) {
+    const hand = box(0.07, 0.09, 0.06, skin, side * 0.155, 0.07, 0.02);
+    // Forearm runs from the hand back toward the driver and down out of view.
+    const arm = box(0.062, 0.062, 0.36, sleeve, side * 0.27, -0.06, 0.15);
+    arm.rotation.set(0.9, side * 0.8, 0); // out toward the lower corners, elbows wide
+    hands.add(hand, arm);
+  }
+  car.add(hands);
+
+  // Gauge pod behind the wheel: speedometer needle, and a strip of body paint on the dash.
+  const pod = box(0.46, 0.14, 0.1, dark, EYE_X, 0.9, -0.7);
+  const face = new THREE.MeshBasicMaterial({ color: 0xe9e1d2 });
+  const needleMat = new THREE.MeshBasicMaterial({ color: 0xe07a5f });
+  const dials = [-0.11, 0.11].map((dx) => {
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.052, 14), face);
+    dial.position.set(EYE_X + dx, 0.9, -0.648);
+    const needle = new THREE.Mesh(new THREE.PlaneGeometry(0.006, 0.045).translate(0, 0.02, 0), needleMat);
+    needle.position.set(EYE_X + dx, 0.9, -0.646);
+    car.add(dial, needle);
+    return needle;
+  });
+  car.add(pod, box(1.75, 0.03, 0.05, body, 0, 0.855, -0.6));
+
   let yaw = 0; // glance into the bend
   let roll = 0; // body roll / lean with the wheel
   let t = 0; // shake clock
@@ -70,6 +100,7 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
       look: number,
       calm: boolean,
       dt: number,
+      rpm: number,
     ) {
       const m = calm ? 0 : 1;
       const k = Math.min(1, speed / 25);
@@ -88,6 +119,9 @@ export function createCockpit(scene: THREE.Scene, camera: THREE.PerspectiveCamer
       place(car, s, x);
       car.rotation.y -= Math.atan2(lateralVel, Math.max(speed, 1)); // on top of the road's heading: look where we're drifting
       wheel.rotation.z = -steer * 1.6;
+      hands.rotation.z = wheel.rotation.z * 0.45;
+      dials[0].rotation.z = 2.2 - Math.min(1, speed / 50) * 4.4; // speed
+      dials[1].rotation.z = 2.2 - Math.min(1, rpm / 7000) * 4.4; // rpm
 
       // Road texture under the tyres: tiny bumps scaled by speed (k).
       // Summed sines, not per-frame random: a shake, not static.

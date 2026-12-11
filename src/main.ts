@@ -126,7 +126,7 @@ function render(alpha: number, frameDt: number) {
   const x = lerp(player.px, player.x, alpha);
   world.update(s, x);
   traffic.render(alpha);
-  cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake, look, settings.calm, frameDt);
+  cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake, look, settings.calm, frameDt, player.rpm);
   speedLines.update(player.speed, frameDt, state === 'driving' && !settings.calm);
   hud.update(player.speed, state);
   menu.update(state, frameDt);

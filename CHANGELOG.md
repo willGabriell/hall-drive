@@ -16,6 +16,7 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Câmera viva: olha para dentro da curva que vem, inclina com a curva e com o volante; tremida da batida suave (senos sobre um trauma ao quadrado) em vez de ruído aleatório por frame, igual a 30 e 144 fps.
 - "Reduzir movimento" na aba Som: desliga linhas de vento, inclinação, olhar na curva e tremida. Começa ligado se o sistema pede menos movimento.
 - Tráfego variado: sedã, perua, van e picape (além do caminhão), cada um com sombra de contato no asfalto. Cada veículo agora é uma malha só com cores por vértice: de 296 para 117 draw calls com densidade 60.
+- Cockpit com mãos no volante (seguem o giro em parte, como mãos deslizando no aro), antebraços em diagonal, relógios de velocidade e rotação com ponteiro, e uma faixa da cor do carro no painel.
 
 ## [0.1.0] - 2026-12-11
 
