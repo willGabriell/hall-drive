@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRoad, place } from './road';
 
 // ponytail: palette lives here until maps/forest.ts exists (commit 9)
 const SKY = 0xf3c9a0;
@@ -13,20 +14,14 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY);
 scene.fog = new THREE.Fog(SKY, 40, 400);
 
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 1000);
-camera.position.set(0, 1.2, 0);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 1000);
 
 scene.add(new THREE.HemisphereLight(0xffe8cc, 0x4a5a3a, 1.2));
 const sun = new THREE.DirectionalLight(0xffd2a0, 1.5);
 sun.position.set(-50, 30, -100);
 scene.add(sun);
 
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(2000, 2000),
-  new THREE.MeshLambertMaterial({ color: GROUND }),
-);
-ground.rotation.x = -Math.PI / 2;
-scene.add(ground);
+const road = createRoad(scene, GROUND);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -39,8 +34,16 @@ const STEP = 1 / 60;
 let acc = 0;
 let last = performance.now();
 
-function update(_dt: number) {
-  // modules plug in here (road, player, traffic)
+let s = 0; // temporary auto-drive until player.ts
+
+function update(dt: number) {
+  s += 20 * dt;
+}
+
+function render() {
+  road.update(s);
+  place(camera, s, 0, 1.2);
+  renderer.render(scene, camera);
 }
 
 function frame(now: number) {
@@ -50,7 +53,7 @@ function frame(now: number) {
     update(STEP);
     acc -= STEP;
   }
-  renderer.render(scene, camera);
+  render();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

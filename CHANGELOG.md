@@ -11,3 +11,5 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Scaffold: Vite + TypeScript + three.js + analogkb.
 - Cena base com céu, fog, luz e chão; loop com passo fixo de 60 Hz.
 - PLAN.md com o plano do core (v0) e o roadmap depois dele.
+- Estrada infinita de 3 faixas com acostamento e faixas pintadas, em chunks reciclados.
+- Road-space `(s, x)`: a gameplay usa só essas coordenadas; `place()` converte para o mundo.
