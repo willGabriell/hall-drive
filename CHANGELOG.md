@@ -13,3 +13,5 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - PLAN.md com o plano do core (v0) e o roadmap depois dele.
 - Estrada infinita de 3 faixas com acostamento e faixas pintadas, em chunks reciclados.
 - Road-space `(s, x)`: a gameplay usa só essas coordenadas; `place()` converte para o mundo.
+- Input via analogkb: acelerador (W/↑), freio (S/↓) e esterço (A-D/←→) de 0 a 1; fallback de teclado comum; botão de conectar teclado Hall Effect e reconexão automática.
+- HUD com teclas WASD que enchem conforme a profundidade do aperto.

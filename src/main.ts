@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createRoad, place } from './road';
+import { updateHud } from './hud';
 
 // ponytail: palette lives here until maps/forest.ts exists (commit 9)
 const SKY = 0xf3c9a0;
@@ -43,6 +44,7 @@ function update(dt: number) {
 function render() {
   road.update(s);
   place(camera, s, 0, 1.2);
+  updateHud();
   renderer.render(scene, camera);
 }
 
