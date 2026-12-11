@@ -76,11 +76,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let look = 1; // camera glances at the head unit while it's open
 
 traffic.setDensity(settings.density);
-const hud = createHud({
-  density: settings.density,
-  onDensity: setDensity,
-  onPause: togglePause,
-});
+const hud = createHud({ onPause: togglePause });
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;

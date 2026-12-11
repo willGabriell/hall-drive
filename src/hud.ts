@@ -1,4 +1,6 @@
-import { analog, board, connect, hidSupported } from './input';
+import { analog } from './input';
+
+export type GameState = 'menu' | 'driving' | 'paused';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, text = '') => {
   const e = document.createElement(tag);
@@ -7,23 +9,14 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: 
   parent.appendChild(e);
   return e;
 };
-const setText = (e: HTMLElement, t: string) => {
-  if (e.textContent !== t) e.textContent = t;
-};
 
-export type GameState = 'menu' | 'driving' | 'paused';
-
-export interface HudOptions {
-  density: number;
-  onDensity(perKm: number): void;
-  onPause(): void;
-}
-
-export function createHud(opts: HudOptions) {
+/** In-drive overlay: depth keycaps, speedometer, pause. Everything else lives in the head unit. */
+export function createHud(opts: { onPause(): void }) {
   const root = el('div', 'hud', document.body);
 
-  // WASD keycaps that fill with real key depth: the analogkb showcase.
+  // WASD keycaps that fill with real key depth: the analogkb showcase, always on screen.
   const keysBox = el('div', 'keys', root);
+  keysBox.setAttribute('aria-hidden', 'true');
   const KEYS = [
     ['KeyW', 'W', 2, 1],
     ['KeyA', 'A', 1, 2],
@@ -39,46 +32,22 @@ export function createHud(opts: HudOptions) {
     return { code, fill };
   });
 
-  const status = el('div', 'status', root);
-  const btn = el('button', 'connect', root, 'Conectar teclado Hall Effect');
-  btn.onclick = () => connect().catch(() => {});
-
   const speedo = el('div', 'speedo', root);
   const speedNum = el('span', 'num', speedo);
-  el('span', 'unit', speedo, 'km/h');
+  el('span', 'kmh', speedo, 'km/h');
 
-  // Traffic density + pause, top right.
-  const panel = el('div', 'panel', root);
-  const label = el('label', 'density', panel);
-  const densityText = el('span', '', label);
-  const slider = el('input', '', label);
-  slider.type = 'range';
-  slider.min = '0';
-  slider.max = '60';
-  slider.value = String(opts.density);
-  const showDensity = () => {
-    const v = Number(slider.value);
-    const word = v === 0 ? 'vazio' : v < 15 ? 'leve' : v < 35 ? 'moderado' : 'intenso';
-    densityText.textContent = `Trânsito: ${word} (${v}/km)`;
-  };
-  slider.oninput = () => {
-    showDensity();
-    opts.onDensity(Number(slider.value));
-  };
-  slider.onchange = () => slider.blur(); // give the keys back to the car
-  showDensity();
-  const pauseBtn = el('button', 'pause', panel, 'Pausar (P)');
-  pauseBtn.onclick = () => opts.onPause();
+  const pause = el('button', 'pause', root);
+  pause.type = 'button';
+  pause.innerHTML = 'Pausa <kbd>P</kbd>';
+  pause.onclick = () => opts.onPause();
 
   return {
     update(speedMs: number, state: GameState) {
-      const paused = state === 'paused';
       for (const { code, fill } of fills) fill.style.transform = `scaleY(${analog.depth(code)})`;
-      setText(status, board ? `Hall Effect: ${board}` : 'Teclado comum');
-      btn.hidden = !hidSupported || board !== null;
-      setText(speedNum, String(Math.round(speedMs * 3.6)));
-
-      setText(pauseBtn, paused ? 'Continuar (P)' : 'Pausar (P)');
+      const driving = state === 'driving';
+      speedo.hidden = pause.hidden = !driving;
+      const kmh = String(Math.round(speedMs * 3.6));
+      if (speedNum.textContent !== kmh) speedNum.textContent = kmh;
     },
   };
 }
