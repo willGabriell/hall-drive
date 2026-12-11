@@ -20,6 +20,8 @@ src/
   cockpit.ts    cockpit low poly + câmera 1ª pessoa (só leitura do player)
   traffic.ts    pool de veículos, faixas, seguir o da frente, densidade
   hud.ts        velocímetro, slider de densidade, botão de conectar teclado
+  scenery.ts    céu em gradiente + props instanciados ao lado da estrada
+  maps/map.ts     formato de um mapa
   maps/forest.ts  paleta, fog, céu, cenário (dados, não lógica)
 ```
 

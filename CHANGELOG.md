@@ -23,3 +23,6 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Caminhões (12 m, 60–80 km/h) só nas faixas da direita, 1 a cada 5 veículos; cores variadas.
 - Colisão com o tráfego (caixas em road-space): batida de frente/traseira separa os carros e tira velocidade, raspada lateral empurra pro lado; tremida de câmera proporcional ao impacto. Sem game over.
 - HUD jogável: velocímetro em km/h, slider de densidade do trânsito (0–60 veículos/km), pausa (tecla P ou botão; pausa sozinho ao trocar de janela) e cartão inicial com os controles.
+- Mapa forest (fim de tarde de outono): céu em gradiente com sol baixo à frente, fog na cor do horizonte, pinheiros, árvores alaranjadas, arbustos e pedras low poly.
+- Mapas viram dados (`src/maps/`): paleta, luz, céu e cenário; o motor só lê.
+- Cenário com InstancedMesh em tiles reciclados (poucas draw calls para centenas de árvores).

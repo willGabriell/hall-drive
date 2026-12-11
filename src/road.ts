@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { GameMap } from './maps/map';
 
 // Road-space: s = distance along the road (m), x = lateral offset from center (m, + = right).
 // Gameplay only ever touches (s, x). Rendering converts through place().
@@ -57,12 +58,12 @@ function buildChunkGeometries() {
   return { asphalt, shoulders, lines: mergeGeometries(lines) };
 }
 
-export function createRoad(scene: THREE.Scene, groundColor: number) {
+export function createRoad(scene: THREE.Scene, map: GameMap) {
   const geo = buildChunkGeometries();
   const mats = {
-    asphalt: flat(0x55525a, 1),
-    shoulders: flat(0x9c8a74, 1),
-    lines: flat(0xf5efe0, 2),
+    asphalt: flat(map.asphalt, 1),
+    shoulders: flat(map.shoulder, 1),
+    lines: flat(map.lines, 2),
   };
 
   const chunks = Array.from({ length: CHUNKS }, (_, i) => {
@@ -79,7 +80,7 @@ export function createRoad(scene: THREE.Scene, groundColor: number) {
   // Uniform ground that follows the player: moving it is invisible.
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(2000, 2000),
-    new THREE.MeshLambertMaterial({ color: groundColor }),
+    new THREE.MeshLambertMaterial({ color: map.ground }),
   );
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);

@@ -2,14 +2,13 @@ import * as THREE from 'three';
 import { createRoad } from './road';
 import { createCockpit } from './cockpit';
 import { createTraffic } from './traffic';
+import { createScenery, createSky } from './scenery';
+import { forest } from './maps/forest';
 import { createHud } from './hud';
 import { pressed, read } from './input';
 import { player, updatePlayer } from './player';
 
-// ponytail: palette lives here until maps/forest.ts exists (commit 9)
-const SKY = 0xf3c9a0;
-const GROUND = 0x7a9a5b;
-const CAR_BODY = 0xe07a5f;
+const map = forest; // ponytail: one map for v0, a picker comes with hills
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -17,18 +16,13 @@ renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 40, 400);
 
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 1000);
 
-scene.add(new THREE.HemisphereLight(0xffe8cc, 0x4a5a3a, 1.2));
-const sun = new THREE.DirectionalLight(0xffd2a0, 1.5);
-sun.position.set(-50, 30, -100);
-scene.add(sun);
-
-const road = createRoad(scene, GROUND);
-const cockpit = createCockpit(scene, camera, CAR_BODY);
+const sky = createSky(scene, map);
+const road = createRoad(scene, map);
+const scenery = createScenery(scene, map);
+const cockpit = createCockpit(scene, camera, map.carBody);
 const traffic = createTraffic(scene);
 
 let paused = false;
@@ -66,6 +60,8 @@ function render(alpha: number) {
   const s = lerp(player.ps, player.s, alpha);
   const x = lerp(player.px, player.x, alpha);
   road.update(s);
+  scenery.update(s);
+  sky.update(s, x);
   traffic.render(alpha);
   cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake);
   hud.update(player.speed, player.throttle, paused);
