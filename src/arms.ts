@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { boxAt, merge, paint, vertexColored } from './mesh';
-import { SHIFT_BACK, SHIFT_MOVE, SHIFT_REACH } from './player';
+import { ENGAGE_AT, SHIFT_BACK, SHIFT_MOVE, SHIFT_REACH } from './player';
 
 // Driver's arms in car space (-z forward). Each arm is shoulder → elbow → wrist, solved with
 // two-bone IK every frame, so a hand can travel from the wheel rim to the gear knob and back
@@ -34,6 +34,28 @@ function hand(side: number) {
 const WRIST = new THREE.Vector3(0, -0.06, 0.06);
 
 const ease = (t: number) => t * t * (3 - 2 * t);
+
+// H pattern, as printed on the knob: 1 3 5 forward, 2 4 (R) back; columns left to right.
+const GATE_FWD = 0.26; // rad of lever tilt into a forward or back slot
+const GATE_SIDE = 0.24; // rad per column across the gate
+const slot = (gear: number) => ({ col: Math.floor((gear - 1) / 2) - 1, row: gear % 2 ? 1 : -1 });
+
+/**
+ * Lever position along the gate path from gear a to b, p = 0..1: straight back to neutral,
+ * across to b's column, then into b's slot. Same column (1↔2, 3↔4) goes straight through.
+ * Writes column (-1 left .. 1 right) and row (1 forward, -1 back) into out.
+ */
+function gatePath(a: number, b: number, p: number, out: { col: number; row: number }) {
+  const A = slot(a);
+  const B = slot(b);
+  const legs = [Math.abs(A.row), Math.abs(B.col - A.col), Math.abs(B.row)];
+  let d = p * (legs[0] + legs[1] + legs[2]);
+  if (d <= legs[0]) return Object.assign(out, { col: A.col, row: A.row * (1 - d / legs[0]) });
+  d -= legs[0];
+  if (d <= legs[1]) return Object.assign(out, { col: A.col + (B.col - A.col) * (legs[1] ? d / legs[1] : 1), row: 0 });
+  d -= legs[1];
+  return Object.assign(out, { col: B.col, row: B.row * Math.min(1, d / legs[2]) });
+}
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 
 /** Elbow for a shoulder S reaching wrist T, bending toward pole. Writes into out. */
@@ -60,6 +82,8 @@ export interface ArmsInput {
   shiftT: number;
   shiftDir: number;
   refused: boolean;
+  /** current gear, 1..5: the lever rests in its slot */
+  gear: number;
   calm: boolean;
 }
 
@@ -93,22 +117,28 @@ export function createArms(car: THREE.Object3D, wheelPos: THREE.Vector3, wheelTi
   const tmp = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), wrist: new THREE.Vector3(), elbow: new THREE.Vector3(), end: new THREE.Vector3() };
   const knobPos = new THREE.Vector3();
   const lift = new THREE.Vector3(0, 1, 0.3).normalize();
+  const at = { col: 0, row: 0 };
 
   return {
     update(i: ArmsInput) {
-      // Right hand: 0 on the wheel, 1 on the knob. Lever: pulled back to go up, pushed to go down.
+      // Right hand: 0 on the wheel, 1 on the knob. The lever rests in the current gear's slot.
       let w = 0;
-      let tilt = 0;
       const t = i.shiftT;
+      gatePath(i.gear, i.gear, 0, at);
       if (t >= 0 && !(i.refused && i.calm)) {
         if (t < SHIFT_REACH) w = ease(t / SHIFT_REACH);
         else if (t < SHIFT_REACH + SHIFT_MOVE) w = 1;
         else w = 1 - ease(clamp01((t - SHIFT_REACH - SHIFT_MOVE) / SHIFT_BACK));
         const move = clamp01((t - SHIFT_REACH) / SHIFT_MOVE);
-        // A refused downshift: half a push, then it springs back (no jolt when reducing motion).
-        tilt = i.calm ? 0 : Math.sin(Math.PI * move) * (i.refused ? 0.12 : 0.3) * -i.shiftDir;
+        if (i.refused) {
+          // Refused downshift: out of gear toward neutral, then it springs back into its slot.
+          gatePath(i.gear, i.gear - 1, 0.4 * Math.sin(Math.PI * move), at);
+        } else {
+          const from = t >= ENGAGE_AT ? i.gear - i.shiftDir : i.gear; // the player flips gear at ENGAGE_AT
+          gatePath(from, from + i.shiftDir, ease(move), at);
+        }
       }
-      lever.rotation.x = tilt;
+      lever.rotation.set(-at.row * GATE_FWD, 0, -at.col * GATE_SIDE);
       lever.updateMatrix();
       knobPos.copy(knob).applyMatrix4(lever.matrix);
 

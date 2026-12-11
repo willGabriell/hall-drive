@@ -42,14 +42,15 @@ function torque(r: number) {
 
 /**
  * A shift is the driver's right hand at work: reach for the lever, move it, come back.
- * Torque is cut while the hand reaches and moves the lever, and the new gear engages halfway
- * through the move. The arms read these to animate.
+ * Torque is cut while the hand reaches and moves the lever, and the new gear engages as the
+ * lever drops into its slot. The arms read these to animate.
  */
 export const SHIFT_REACH = 0.14; // s
-export const SHIFT_MOVE = 0.1;
+export const SHIFT_MOVE = 0.2; // out of the gate, across, into the next slot (H pattern)
 export const SHIFT_BACK = 0.16;
 const SHIFT_TOTAL = SHIFT_REACH + SHIFT_MOVE + SHIFT_BACK;
-const ENGAGE_AT = SHIFT_REACH + SHIFT_MOVE / 2;
+/** The new gear engages as the lever drops into its slot, near the end of the move. */
+export const ENGAGE_AT = SHIFT_REACH + SHIFT_MOVE * 0.8;
 
 /** Engine rpm the wheels would turn in gear g (0-based) at speed v. */
 const wheelRpm = (v: number, g: number) => (v / GEAR_TOP[g]) * RED_RPM;
@@ -104,7 +105,7 @@ export function updatePlayer(c: Controls, dt: number, auto = true) {
     const before = p.shiftT;
     p.shiftT += dt;
     if (!p.shiftRefused) {
-      if (p.shiftT < ENGAGE_AT + SHIFT_MOVE / 2) drive = 0;
+      if (p.shiftT < SHIFT_REACH + SHIFT_MOVE) drive = 0;
       if (before < ENGAGE_AT && p.shiftT >= ENGAGE_AT) {
         p.gear += p.shiftDir;
         p.shifts++;

@@ -135,7 +135,7 @@ function render(alpha: number, frameDt: number) {
   const x = lerp(player.px, player.x, alpha);
   world.update(s, x);
   traffic.render(alpha);
-  cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake, look, settings.calm, frameDt, player.rpm, player.shiftT, player.shiftDir, player.shiftRefused);
+  cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake, look, settings.calm, frameDt, player.rpm, player.shiftT, player.shiftDir, player.shiftRefused, player.gear);
   quality.sample(frameDt, state === 'driving');
   speedLines.update(player.speed, frameDt, state === 'driving' && !settings.calm && quality.streaks);
   hud.update(player.speed, state, player.s, mapById(settings.map).label, player.gear, settings.gearbox === 'manual');
