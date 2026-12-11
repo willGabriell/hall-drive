@@ -14,9 +14,10 @@ import { analog, pressed, read } from './input';
 import { CAR_WID, player, revRpm, updatePlayer } from './player';
 import { ROAD_HALF, SHOULDER } from './road';
 import { save, settings } from './settings';
+import { createQuality } from './quality';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const quality = createQuality((r) => renderer.setPixelRatio(r));
 renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 
@@ -127,7 +128,8 @@ function render(alpha: number, frameDt: number) {
   world.update(s, x);
   traffic.render(alpha);
   cockpit.update(s, x, player.speed, player.lateralVel, player.steer, shake, look, settings.calm, frameDt, player.rpm);
-  speedLines.update(player.speed, frameDt, state === 'driving' && !settings.calm);
+  quality.sample(frameDt, state === 'driving');
+  speedLines.update(player.speed, frameDt, state === 'driving' && !settings.calm && quality.streaks);
   hud.update(player.speed, state, player.s, mapById(settings.map).label);
   menu.update(state, frameDt);
 
@@ -142,7 +144,7 @@ function render(alpha: number, frameDt: number) {
     active: state !== 'paused',
     nearby: traffic.nearest(),
   });
-  cockpit.renderMirror(renderer, scene, true);
+  cockpit.renderMirror(renderer, scene, quality.mirror);
   renderer.render(scene, camera);
 }
 
@@ -163,4 +165,4 @@ requestAnimationFrame(frame);
 
 // ?debug: hands the renderer to the console for frame-time and draw-call checks.
 if (new URLSearchParams(location.search).has('debug'))
-  Object.assign(window, { hd: { renderer, scene, camera, player, traffic, get world() { return world; }, render: () => renderer.render(scene, camera) } });
+  Object.assign(window, { hd: { renderer, scene, camera, player, traffic, get world() { return world; }, quality, render: () => renderer.render(scene, camera) } });

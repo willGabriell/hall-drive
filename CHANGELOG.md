@@ -26,6 +26,7 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 - Card de destino mostra como a estrada se comporta: uma linha de clima e dois medidores de 3 traços (Curvas, Relevo).
 - HUD de leitura rápida: velocímetro maior e em itálico (44–64 px), rótulo km/h e botão de pausa em 18 px, e um chip discreto com o nome do mapa e os km rodados. Chips do HUD quase opacos para o texto secundário passar de 4,5:1 mesmo sobre o asfalto. Textos pequenos do menu sobem para 13–15 px.
 - Origem flutuante: a cada 2 km o mundo é deslocado de volta para perto de (0, 0), evitando o tremido de precisão de float em viagens longas. Testado por 8 km: estrada e árvores continuam ao lado do carro depois de cada deslocamento.
+- Qualidade automática: dirigindo, a cada ~3 s o jogo mede o p95 do tempo de frame; acima de 22 ms (~45 fps) desce um degrau: resolução 75%, sem retrovisor, sem riscos de vento, resolução 50%. Só desce, nunca sobe.
 
 ### Corrigido
 - Sliders de volume agora aplicam o ganho ao quadrado: antes, quase toda a mudança audível ficava no quinto inferior do curso.
