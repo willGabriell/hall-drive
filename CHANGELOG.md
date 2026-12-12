@@ -7,6 +7,12 @@ Cada commit registra o que mudou em **[Não lançado]**. Uma versão só é fech
 
 ## [Não lançado]
 
+## [0.4.0] - 2026-12-12
+
+A viagem ganha o mundo: cinco destinos com arte própria (Floresta, Deserto, Tóquio à noite,
+Litoral com a orla e o Morro do Careca, Serra Nevada com neve), estrada de mão dupla com
+ultrapassagem e um segundo carro, o Cupê.
+
 ### Adicionado
 
 #### Mapas
@@ -136,7 +142,8 @@ Primeira versão jogável: um mapa, tráfego, menu inicial e áudio, tudo no nav
 - Rádio lo-fi gerativo: Fmaj7–Em7–Dm9–Cmaj9 a 76 BPM com teclado, baixo, batida com swing, melodia aleatória e chiado de vinil.
 - O som liga no primeiro clique ou tecla; a aba Som avisa enquanto o navegador não liberou.
 
-[Não lançado]: https://github.com/willGabriell/hall-drive/compare/v0.3.0...HEAD
+[Não lançado]: https://github.com/willGabriell/hall-drive/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/willGabriell/hall-drive/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/willGabriell/hall-drive/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/willGabriell/hall-drive/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/willGabriell/hall-drive/releases/tag/v0.1.0
