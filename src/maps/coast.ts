@@ -60,12 +60,13 @@ function careca(horizon: THREE.Color) {
   // +x runs to the viewer's right. The morro is the high point of a long wooded ridge that carries
   // on, lower, on both sides.
   const crest = (x: number) =>
-    (84 * Math.exp(-((x / 62) ** 2)) + 42 * Math.exp(-(((x - 105) / 75) ** 2)) + 30 * Math.exp(-(((x + 115) / 60) ** 2)) + 8) *
+    (70 * Math.exp(-((Math.abs(x) / 88) ** 3.2)) + 36 * Math.exp(-(((x - 105) / 75) ** 2)) + 30 * Math.exp(-(((x + 115) / 60) ** 2)) + 8) *
     (1 - smooth(180, 232, Math.abs(x - 15))); // ends sink to the ground, no cut edge
   const CREST_Z = -25; // the crest line; the face drops from here to the beach at z = FOOT
   const FOOT = 62;
   const base = (x: number, z: number) => {
-    const front = z > CREST_Z ? 1 - smooth(CREST_Z, FOOT, z) ** 0.8 : 1 - smooth(CREST_Z, -140, z);
+    // a wide rounded top: flat between the crest and 30 m behind it, soft brows on both sides
+    const front = z > CREST_Z ? 1 - smooth(CREST_Z, FOOT, z) ** 1.35 : z > CREST_Z - 30 ? 1 : 1 - smooth(CREST_Z - 30, -140, z);
     return crest(x) * front;
   };
   // The bald strip: a straight tongue from the summit down to the beach, narrow at the top,
@@ -86,7 +87,7 @@ function careca(horizon: THREE.Color) {
     const b = base(x, z);
     if (b < 0.5) return b;
     const sand = sandAmount(x, z);
-    const canopy = (hash(Math.round(x / 5), Math.round(z / 5)) - 0.3) * 3.2 + Math.sin(x * 0.09 + z * 0.05) * 1.5;
+    const canopy = (hash(Math.round(x / 5), Math.round(z / 5)) - 0.3) * 2 + Math.sin(x * 0.09 + z * 0.05) * 0.8;
     return b + canopy * (1 - sand) - 1.2 * sand;
   };
 
@@ -139,7 +140,7 @@ function careca(horizon: THREE.Color) {
     }
   // The sand as its own layer laid over the slope, with exact straight edges (a grid would
   // stair-step them). The woods along its sides rise above it and fray the border.
-  const sp = (x: number, z: number) => new THREE.Vector3(x, Math.max(0.3, base(x, z) - 0.75), z);
+  const sp = (x: number, z: number) => new THREE.Vector3(x, Math.max(0.3, base(x, z) + 0.2), z);
   const ROWS = 26;
   const COLS = 6;
   const at = (ti: number, tj: number) => {
