@@ -41,67 +41,155 @@ const bush = at(new THREE.IcosahedronGeometry(0.9, 0), 0.5);
 // unlit like the sky layers, colors baked per triangle with a soft side light and the haze of
 // distance, so it sits on the horizon like part of the painting.
 function careca(horizon: THREE.Color) {
-  const SAND = new THREE.Color(0xfbe9c4);
-  const SAND_LOW = new THREE.Color(0xf0d29c);
-  const GREEN = new THREE.Color(0x4a7a36);
-  const GREEN_DARK = new THREE.Color(0x335e2a);
-  const light = new THREE.Vector3(-0.55, 0.75, 0.45).normalize();
-  const wob = (x: number, z: number) => Math.sin(x * 0.21) * Math.cos(z * 0.17) * 2.2 + Math.sin(x * 0.07 + z * 0.11) * 3;
-
-  // A hill: a half ellipsoid with a lumpy surface. paint(x, y, z) picks each triangle's color.
-  const hill = (w: number, h: number, d: number, paint: (x: number, y: number, z: number) => THREE.Color) => {
-    const g = new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(w, h, d).toNonIndexed();
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i);
-      const z = p.getZ(i);
-      const y = p.getY(i);
-      // a rounder, taller crown (dunes pile up to a point), then lumps
-      const rr = Math.min(1, Math.hypot(x / w, z / d));
-      if (y > 0.5) p.setY(i, y + h * 0.18 * (1 - rr) ** 1.3 + wob(x, z) * (y / h));
-    }
-    g.computeVertexNormals();
-    const col: number[] = [];
-    const a = new THREE.Vector3();
-    const b = new THREE.Vector3();
-    const c = new THREE.Vector3();
-    const n = new THREE.Vector3();
-    const out = new THREE.Color();
-    for (let i = 0; i < p.count; i += 3) {
-      a.fromBufferAttribute(p, i);
-      b.fromBufferAttribute(p, i + 1);
-      c.fromBufferAttribute(p, i + 2);
-      n.subVectors(c, b).cross(a.clone().sub(b)).normalize();
-      const m = a.clone().add(b).add(c).divideScalar(3);
-      out.copy(paint(m.x, m.y, m.z)).multiplyScalar(0.74 + 0.36 * Math.max(0, n.dot(light))).lerp(horizon, 0.18);
-      for (let k = 0; k < 3; k++) col.push(out.r, out.g, out.b);
-    }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    return g;
+  const SAND = new THREE.Color(0xf6ecd6);
+  const SAND_LOW = new THREE.Color(0xeedcb8);
+  const GREEN = new THREE.Color(0x356428);
+  const GREEN_DARK = new THREE.Color(0x244a1e);
+  const GREEN_LIGHT = new THREE.Color(0x4f8034);
+  const light = new THREE.Vector3(-0.5, 0.8, 0.35).normalize();
+  const hash = (i: number, j: number) => {
+    const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+    return h - Math.floor(h);
+  };
+  const smooth = (a: number, b: number, v: number) => {
+    const k = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return k * k * (3 - 2 * k);
   };
 
-  const W = 80;
-  const H = 70;
-  const D = 52;
-  const dune = hill(W, H, D, (x, y, z) => {
-    const t = y / (H * 1.18); // 0 at the beach, 1 at the crown
-    const phi = Math.atan2(x, z); // 0 = facing the bay
-    // The bald strip: wide at the foot, narrowing up the face, ragged at its edges.
-    const half = 0.95 - 0.8 * t + Math.sin(y * 0.35 + x * 0.2) * 0.06;
-    if (z > 0 && Math.abs(phi) < half && t < 0.9) return SAND_LOW.clone().lerp(SAND, t);
-    return Math.sin(x * 0.5) * Math.cos(z * 0.4) > 0.2 ? GREEN_DARK : GREEN;
-  });
+  // The dune ridge as a height field, in the morro's own frame: +z faces the bay and the road,
+  // +x runs to the viewer's right. The morro is the high point of a long wooded ridge that carries
+  // on, lower, on both sides.
+  const crest = (x: number) =>
+    (84 * Math.exp(-((x / 62) ** 2)) + 42 * Math.exp(-(((x - 105) / 75) ** 2)) + 30 * Math.exp(-(((x + 115) / 60) ** 2)) + 8) *
+    (1 - smooth(180, 232, Math.abs(x - 15))); // ends sink to the ground, no cut edge
+  const CREST_Z = -25; // the crest line; the face drops from here to the beach at z = FOOT
+  const FOOT = 62;
+  const base = (x: number, z: number) => {
+    const front = z > CREST_Z ? 1 - smooth(CREST_Z, FOOT, z) ** 0.8 : 1 - smooth(CREST_Z, -140, z);
+    return crest(x) * front;
+  };
+  // The bald strip: a straight tongue from the summit down to the beach, narrow at the top,
+  // wide at the foot, leaning a little to the right, with a bare cap on the summit itself.
+  const TOP = new THREE.Vector2(-4, CREST_Z + 6);
+  const BOT = new THREE.Vector2(44, FOOT);
+  const sandAmount = (x: number, z: number) => {
+    const t = (z - TOP.y) / (BOT.y - TOP.y);
+    const cap = 1 - smooth(0.7, 1, Math.hypot((x - TOP.x) / 18, (z - TOP.y + 4) / 10));
+    if (t < 0 || t > 1.05) return cap;
+    const cx = TOP.x + (BOT.x - TOP.x) * t;
+    const half = 9 + 27 * t ** 1.1;
+    return Math.max(cap, 1 - smooth(half - 2.5, half + 1.5, Math.abs(x - cx)));
+  };
+  // Woods: the canopy is lumpy (one bump per cell), the sand is a smooth slope sitting a little lower,
+  // so the edge of the forest stands out like it does in the photos.
+  const heightAt = (x: number, z: number) => {
+    const b = base(x, z);
+    if (b < 0.5) return b;
+    const sand = sandAmount(x, z);
+    const canopy = (hash(Math.round(x / 5), Math.round(z / 5)) - 0.3) * 3.2 + Math.sin(x * 0.09 + z * 0.05) * 1.5;
+    return b + canopy * (1 - sand) - 1.2 * sand;
+  };
+
+  const X0 = -220;
+  const X1 = 250;
+  const Z0 = -140;
+  const STEP_X = 5;
+  const STEP_Z = 4;
+  const nx = Math.round((X1 - X0) / STEP_X);
+  const nz = Math.round((FOOT + 6 - Z0) / STEP_Z);
+  const pos: number[] = [];
+  const col: number[] = [];
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const out = new THREE.Color();
+  const tri = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3, sandLayer = false) => {
+    n.subVectors(q, p).cross(r.clone().sub(p)).normalize();
+    if (n.y < 0) n.negate();
+    const mx = (p.x + q.x + r.x) / 3;
+    const mz = (p.z + q.z + r.z) / 3;
+    const my = (p.y + q.y + r.y) / 3;
+    const lit = Math.max(0, n.dot(light));
+    if (sandLayer) out.copy(SAND_LOW).lerp(SAND, Math.min(1, my / 70)).multiplyScalar(0.84 + 0.2 * lit);
+    else {
+      const k = hash(Math.round(mx / 5) + 7, Math.round(mz / 5) + 3);
+      out.copy(k < 0.3 ? GREEN_DARK : k > 0.85 ? GREEN_LIGHT : GREEN).multiplyScalar(0.7 + 0.45 * lit);
+      if (my < 1.2) out.copy(SAND_LOW); // the sand at the foot, where the woods end on the beach
+    }
+    out.lerp(horizon, 0.1);
+    pos.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z);
+    for (let k = 0; k < 3; k++) col.push(out.r, out.g, out.b);
+  };
+  const v = (i: number, j: number, o: THREE.Vector3) => {
+    const x = X0 + i * STEP_X;
+    const z = Z0 + j * STEP_Z;
+    return o.set(x, Math.max(0, heightAt(x, z)), z);
+  };
+  const d = new THREE.Vector3();
+  for (let i = 0; i < nx; i++)
+    for (let j = 0; j < nz; j++) {
+      v(i, j, a);
+      v(i + 1, j, b);
+      v(i, j + 1, c);
+      v(i + 1, j + 1, d);
+      if (a.y + b.y + c.y + d.y < 0.2) continue; // flat ground under the sea: skip
+      tri(a.clone(), c.clone(), b.clone());
+      tri(b.clone(), c.clone(), d.clone());
+    }
+  // The sand as its own layer laid over the slope, with exact straight edges (a grid would
+  // stair-step them). The woods along its sides rise above it and fray the border.
+  const sp = (x: number, z: number) => new THREE.Vector3(x, Math.max(0.3, base(x, z) - 0.75), z);
+  const ROWS = 26;
+  const COLS = 6;
+  const at = (ti: number, tj: number) => {
+    const tt = ti / ROWS;
+    const half = 9 + 27 * tt ** 1.1 - 0.6;
+    const cx = TOP.x + (BOT.x - TOP.x) * tt;
+    return sp(cx - half + (2 * half * tj) / COLS, TOP.y + (BOT.y - TOP.y) * tt);
+  };
+  for (let i = 0; i < ROWS; i++)
+    for (let j = 0; j < COLS; j++) {
+      tri(at(i, j), at(i + 1, j), at(i, j + 1), true);
+      tri(at(i, j + 1), at(i + 1, j), at(i + 1, j + 1), true);
+    }
+  // the bald cap on the summit
+  const CAP = 20;
+  const rim = (k: number) => sp(TOP.x + Math.cos((k / CAP) * Math.PI * 2) * 15, TOP.y - 4 + Math.sin((k / CAP) * Math.PI * 2) * 8.5);
+  for (let k = 0; k < CAP; k++) tri(sp(TOP.x, TOP.y - 4), rim(k), rim(k + 1), true);
+  const dunes = new THREE.BufferGeometry();
+  dunes.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  dunes.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+
+  // Vila de Ponta Negra at its right foot: small houses, white and colorful.
+  const VILLA = [0xf6f1e6, 0xf2c45a, 0xe07a5f, 0x7fb3c8, 0xf6dcc8];
+  const villa: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 18; k++) {
+    const w = 5 + hash(k, 1) * 6;
+    const h = 4 + hash(k, 2) * 7;
+    const x = 40 + k * 7.5 + hash(k, 3) * 4;
+    const z = FOOT - 4 - hash(k, 4) * 14;
+    const y = Math.max(0, base(x, z)) * 0.9;
+    const box = new THREE.BoxGeometry(w, h, 6).translate(x, y + h / 2, z).toNonIndexed();
+    const cc = new THREE.Color(VILLA[k % VILLA.length]).lerp(horizon, 0.2);
+    const bc: number[] = [];
+    for (let q = 0; q < box.attributes.position.count; q++) {
+      const f = q < 12 ? 0.85 : q < 24 ? 1 : 0.95;
+      bc.push(cc.r * f, cc.g * f, cc.b * f);
+    }
+    box.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
+    box.deleteAttribute('normal');
+    box.deleteAttribute('uv');
+    villa.push(box);
+  }
+
   const geos: THREE.BufferGeometry[] = [];
   // The morro closes the bay, its sand face turned toward the water and the road.
-  const MORRO = new THREE.Vector3(235, 0, -420);
   const morro = new THREE.Object3D();
-  morro.position.copy(MORRO);
-  morro.lookAt(0, 0, -60); // face toward the road, so the sand strip is what you see
+  morro.position.set(250, 0, -430);
+  morro.lookAt(0, 0, -40);
   morro.updateMatrix();
-  geos.push(dune.applyMatrix4(morro.matrix));
-  // A green shoulder behind it, so it grows out of the coast instead of floating.
-  const back = hill(90, 34, 60, (x, _y, z) => (Math.sin(x * 0.6 + z * 0.3) > 0 ? GREEN : GREEN_DARK));
-  geos.push(back.applyMatrix4(morro.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(-40, 0, -45))));
+  geos.push(mergeGeometries([dunes, ...villa]).applyMatrix4(morro.matrix));
 
   // The bay: our beach runs ahead and curves right, out to the foot of the morro.
   const A = new THREE.Vector2(46, -200);
